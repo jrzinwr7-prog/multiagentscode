@@ -38,6 +38,10 @@
               resposta final + consenso + discordâncias + fontes
 ```
 
+📐 **Planejando a v2?** Veja [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) — o desenho completo da
+"Mente Comum": blackboard compartilhado, banco de memória temporária, protocolo de conversa entre
+as IAs, Tribunal de fatos, mercado de tarefas e o Scout que caça plugins no GitHub com auditoria.
+
 ---
 
 ## 1. Rodar agora (30 segundos, sem nenhuma chave)
