@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+<meta name="color-scheme" content="dark" />
+<title>SuperAgente — conselho de IAs</title>
+<meta name="description" content="Conecte várias APIs de IA grátis. Elas dividem a tarefa, trabalham em paralelo, revisam umas às outras, debatem e entregam uma resposta só." />
+<link rel="stylesheet" href="/static/style.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='14' fill='%235eead4'/%3E%3Ccircle cx='32' cy='10' r='6' fill='%23818cf8'/%3E%3Ccircle cx='52' cy='42' r='6' fill='%23f472b6'/%3E%3Ccircle cx='12' cy='42' r='6' fill='%23a3e635'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="mesh" aria-hidden="true"></div>
+
+<div class="shell">
+  <!-- ================================================== SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span>
+        <span class="core"></span>
+      </div>
+      <div>
+        <h1>SUPER<span>AGENTE</span></h1>
+        <p class="tagline">conselho de IAs gratuitas</p>
+      </div>
+    </div>
+
+    <div class="mode" id="modeBadge" title="Estado das suas chaves">
+      <span class="dot"></span><span id="modeText">verificando…</span>
+    </div>
+
+    <label class="field-label" for="question">O que você quer resolver?</label>
+    <textarea id="question" rows="5" placeholder="Ex.: Preciso lançar um app de controle financeiro para pequenos comerciantes em 90 dias, com orçamento de R$ 5 mil. Como estruturar o plano, o produto e a aquisição?"></textarea>
+
+    <div class="controls">
+      <div class="control">
+        <label class="field-label">Tamanho do conselho <b id="agentCount">3</b></label>
+        <div class="pill-row" id="agentPills"></div>
+      </div>
+
+      <div class="control">
+        <label class="field-label">Profundidade</label>
+        <div class="pill-row" id="depthPills"></div>
+      </div>
+
+      <div class="control">
+        <label class="field-label">Pesquisa na web</label>
+        <div class="pill-row" id="researchPills">
+          <button class="pill" data-v="auto">Automática</button>
+          <button class="pill" data-v="on">Sempre</button>
+          <button class="pill" data-v="off">Desligada</button>
+        </div>
+      </div>
+    </div>
+
+    <button id="runBtn" class="btn-run">
+      <span class="spark" aria-hidden="true">✦</span> Convocar conselho
+    </button>
+    <p class="hint" id="runHint">As IAs trabalham em paralelo, revisam umas às outras e o juiz consolida.</p>
+
+    <div class="sidebar-actions">
+      <button class="btn-ghost" id="keysBtn">⚙︎ APIs</button>
+      <button class="btn-ghost" id="helpBtn">? Como funciona</button>
+    </div>
+
+    <div class="history" id="history">
+      <div class="hist-title">Histórico</div>
+      <div class="hist-list" id="histList"><p class="empty">Nenhum conselho ainda.</p></div>
+    </div>
+  </aside>
+
+  <!-- ================================================== STAGE -->
+  <main class="stage" id="stage">
+    <section class="hero" id="hero">
+      <div class="hero-orb" aria-hidden="true"></div>
+      <h2>Uma pergunta. Várias IAs. Uma resposta que vale.</h2>
+      <p>
+        O SuperAgente conecta as APIs gratuitas que você já tem — Groq, Gemini, NVIDIA, Cerebras,
+        OpenRouter e outras — e as coloca para <b>dividir o trabalho</b>, <b>se revisar</b>,
+        <b>debater</b> e só então entregar o veredito final.
+      </p>
+      <div class="hero-flow">
+        <span>planejar</span><i>→</i><span>pesquisar</span><i>→</i><span>executar em paralelo</span><i>→</i>
+        <span>revisar</span><i>→</i><span>debater</span><i>→</i><span>julgar</span><i>→</i><span>verificar</span>
+      </div>
+      <div class="hero-chips" id="heroChips"></div>
+    </section>
+
+    <section class="run" id="run" hidden>
+      <header class="run-head">
+        <div class="run-q" id="runQuestion"></div>
+        <div class="run-badges" id="runBadges"></div>
+      </header>
+
+      <div class="phases" id="phases"></div>
+
+      <div class="plan-card" id="planCard" hidden>
+        <div class="pc-head">Plano do conselho <span id="plannerName" class="soft"></span></div>
+        <p id="planStrategy" class="plan-strategy"></p>
+        <div class="tasks" id="planTasks"></div>
+        <div class="criteria" id="planCriteria"></div>
+      </div>
+
+      <div class="research-card" id="researchCard" hidden>
+        <div class="rc-head"><span id="researchIcon">🔎</span> Pesquisa <span id="researchNote" class="soft"></span></div>
+        <div class="sources" id="sources"></div>
+      </div>
+
+      <div class="section-title" id="solveTitle" hidden><span>Execução paralela</span><em id="solveSub"></em></div>
+      <div class="agents-grid" id="agentsGrid"></div>
+
+      <div class="section-title" id="reviewTitle" hidden><span>Crítica cruzada</span><em>cada IA audita as outras</em></div>
+      <div class="agents-grid compact" id="reviewGrid"></div>
+
+      <div class="section-title" id="debateTitle" hidden><span>Debate</span><em>versão 2, depois das críticas</em></div>
+      <div class="agents-grid compact" id="debateGrid"></div>
+
+      <div id="judgeWrap" hidden>
+        <div class="section-title"><span>Veredito do juiz</span><em id="judgeBy"></em></div>
+        <div id="judgeGrid" class="agents-grid"></div>
+      </div>
+
+      <div class="verify-box" id="verifyBox" hidden></div>
+
+      <article class="final" id="finalCard" hidden>
+        <div class="final-head">
+          <div class="final-title">✧ Resposta final</div>
+          <div class="final-actions">
+            <button class="btn-mini" id="copyBtn">copiar</button>
+            <button class="btn-mini" id="downloadBtn">baixar .md</button>
+            <button class="btn-mini" id="backstageBtn">bastidores</button>
+          </div>
+        </div>
+        <div class="confidence" id="confidence"></div>
+        <div class="markdown" id="finalBody"></div>
+        <div class="meta-grid" id="metaGrid"></div>
+        <div class="final-sources" id="finalSources"></div>
+        <div class="backstage" id="backstage" hidden></div>
+      </article>
+
+      <div class="log" id="log"></div>
+    </section>
+  </main>
+</div>
+
+<!-- ================================================== MODAL: APIs -->
+<div class="modal" id="keysModal" hidden>
+  <div class="modal-card">
+    <header class="modal-head">
+      <h3>Suas APIs</h3>
+      <button class="btn-close" data-close="keysModal">✕</button>
+    </header>
+    <p class="modal-sub">
+      Cole as chaves gratuitas. Você pode colar <b>várias chaves do mesmo provedor</b> separadas por vírgula —
+      o SuperAgente reveza entre elas para multiplicar a cota. Sem chave nenhuma, tudo roda em
+      <b>modo demo</b> (simulado, sem internet).
+    </p>
+    <div class="modal-tools">
+      <label class="check"><input type="checkbox" id="persistKeys" checked /> salvar no <code>.env</code></label>
+      <button class="btn-mini" id="testProviders">testar conexões</button>
+      <button class="btn-mini" id="refreshProviders">atualizar</button>
+    </div>
+    <div class="providers" id="providers"></div>
+  </div>
+</div>
+
+<!-- ================================================== MODAL: AJUDA -->
+<div class="modal" id="helpModal" hidden>
+  <div class="modal-card">
+    <header class="modal-head">
+      <h3>Como o conselho funciona</h3>
+      <button class="btn-close" data-close="helpModal">✕</button>
+    </header>
+    <ol class="howto">
+      <li><b>Planejar.</b> Um agente rápido quebra seu pedido em frentes independentes e decide quem faz o quê.</li>
+      <li><b>Pesquisar.</b> Uma ferramenta de busca (sem chave) coleta fontes reais e monta um dossiê. Se a rede bloquear, o conselho segue sem ele.</li>
+      <li><b>Executar.</b> Cada IA resolve a sua frente ao mesmo tempo. É aqui que a diversidade de modelos aparece.</li>
+      <li><b>Revisar.</b> Cada IA audita o trabalho das outras e devolve erros, lacunas e melhorias em JSON.</li>
+      <li><b>Debater.</b> Cada IA responde às críticas e entrega a versão 2 — corrigindo de verdade ou rebatendo com argumento.</li>
+      <li><b>Julgar.</b> A IA mais forte recebe tudo e escreve a resposta única, resolvendo contradições.</li>
+      <li><b>Verificar.</b> Um auditor procura erro factual, invenção e omissão. Se reprovar, o juiz reescreve.</li>
+    </ol>
+    <p class="modal-sub">
+      Dica de ouro: use <b>modelos de famílias diferentes</b> (Llama + Gemini + Qwen + DeepSeek). Conselho
+      de clones concorda demais e agrega pouco.
+    </p>
+    <p class="modal-sub">CLI: <code>python -m superagente.cli "sua pergunta"</code></p>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
