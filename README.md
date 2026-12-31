@@ -38,9 +38,14 @@
               resposta final + consenso + discordâncias + fontes
 ```
 
-📐 **Planejando a v2?** Veja [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) — o desenho completo da
-"Mente Comum": blackboard compartilhado, banco de memória temporária, protocolo de conversa entre
-as IAs, Tribunal de fatos, mercado de tarefas e o Scout que caça plugins no GitHub com auditoria.
+📐 **Planejando a v2?**
+- [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) — o desenho da "Mente Comum": blackboard compartilhado,
+  banco de memória temporária, protocolo de conversa entre as IAs, Tribunal de fatos, mercado de
+  tarefas e o Scout que caça plugins no GitHub com auditoria.
+- [`docs/ARQUITETURA-V0.2.md`](docs/ARQUITETURA-V0.2.md) — as decisões travadas: sessão de 20 min
+  (assíncrona), uso local com acesso privado, Scout com instalação autônoma em jaula e memória
+  permanente com anti-envenenamento. Inclui as 8 telas, os contratos de dados e a ordem de
+  implementação em 14 passos.
 
 ---
 
