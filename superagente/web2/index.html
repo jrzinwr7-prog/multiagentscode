@@ -26,8 +26,8 @@
 
     <div id="setupBox" hidden>
       <p class="login-sub">
-        Primeira vez aqui. Crie a senha deste painel. Ela fica só na sua máquina
-        (hash scrypt em <code>data/auth.json</code>) — não existe conta, não existe servidor.
+        Você ligou o login (<code>SA_AUTH=on</code>). Crie a senha deste painel — ela fica só na
+        sua máquina (hash scrypt em <code>data/auth.json</code>). Não existe conta, não existe servidor.
       </p>
       <label class="campo">senha
         <input type="password" id="setupSenha" placeholder="mínimo 6 caracteres" autocomplete="new-password" />
@@ -41,7 +41,7 @@
     </div>
 
     <div id="loginBox" hidden>
-      <p class="login-sub">Entre para convocar o conselho.</p>
+      <p class="login-sub">Entre para convocar o conselho. (Sem senha? Rode <code>run.ps1</code> sem <code>-Senha</code>.)</p>
       <label class="campo">senha
         <input type="password" id="loginSenha" autocomplete="current-password" />
       </label>
@@ -78,11 +78,12 @@
       <div class="modo" id="modoBadge"><span class="dot"></span><span id="modoTexto">…</span></div>
       <div class="rail-linha" id="filaInfo">fila vazia</div>
       <div class="rail-linha" id="dbInfo"></div>
+      <div class="rail-linha" id="acessoInfo"></div>
     </div>
 
     <div class="rail-acoes">
       <button class="btn ghost" id="btnApis">⚙ APIs</button>
-      <button class="btn ghost" id="btnSair">sair</button>
+      <button class="btn ghost" id="btnSair" hidden>sair</button>
     </div>
   </aside>
 

@@ -38,6 +38,7 @@ function md(src) {
 // ------------------------------------------------------------- estado
 const S = {
   token: localStorage.getItem("sa2_token") || "",
+  auth: false,
   view: "sessoes",
   estado: null,
   sid: null,
@@ -65,7 +66,7 @@ async function api(path, { metodo = "GET", corpo = null, silencioso = false } = 
     headers: { "Content-Type": "application/json", ...(S.token ? { Authorization: `Bearer ${S.token}` } : {}) },
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
-  if (r.status === 401) {
+  if (r.status === 401 && S.auth) {
     sair(false);
     throw new Error("sessão de login expirou");
   }
@@ -83,26 +84,35 @@ async function api(path, { metodo = "GET", corpo = null, silencioso = false } = 
 async function boot() {
   try {
     const h = await api("/api/health", { silencioso: true });
-    if (!h.configurado) {
+    S.auth = !!h.auth;
+    $("#loginTotpBox").hidden = !h.totp;
+
+    if (h.setup_necessario) {
       $("#setupBox").hidden = false;
       $("#loginBox").hidden = true;
-    } else {
+      return;
+    }
+    if (S.auth) {
       $("#setupBox").hidden = true;
       $("#loginBox").hidden = false;
-      $("#loginTotpBox").hidden = !h.totp;
       if (S.token) return entrar();
+      return;
     }
+    // sem login: entra direto (uso local)
+    $("#setupBox").hidden = true;
+    $("#loginBox").hidden = true;
+    return entrar();
   } catch {
     $("#setupBox").hidden = false;
   }
 }
 
 async function entrar() {
-  if (!S.token) return;
   try {
     await Promise.all([carregarEstado(), carregarDominios()]);
     $("#telaLogin").hidden = true;
     $("#app").hidden = false;
+    $("#btnSair").hidden = !S.auth;
     irPara("sessoes");
   } catch {
     sair(false);
@@ -110,6 +120,7 @@ async function entrar() {
 }
 
 function sair(avisar = true) {
+  if (!S.auth) return; // sem login não há de onde sair
   if (avisar && S.token) fetch("/api/logout", { method: "POST", headers: { Authorization: `Bearer ${S.token}` } });
   localStorage.removeItem("sa2_token");
   S.token = "";
@@ -178,6 +189,8 @@ async function carregarEstado() {
   const f = S.estado.fila || {};
   $("#filaInfo").textContent = f.rodando ? `rodando · ${f.segundos_no_job}s` : f.na_fila ? `${f.na_fila} na fila` : "fila vazia";
   $("#dbInfo").textContent = `${(S.estado.db_mb ?? 0).toFixed(1)} MB · ${S.estado.snapshots} snapshots`;
+  const ac = $("#acessoInfo");
+  if (ac) ac.textContent = S.auth ? "acesso: com senha" : "acesso: sem senha (local)";
 }
 
 async function carregarDominios() {

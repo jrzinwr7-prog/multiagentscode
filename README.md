@@ -25,7 +25,8 @@
 ./run.sh              # painel em http://localhost:8100
 ```
 
-Na primeira vez ele pede para criar a senha do painel (fica só na sua máquina).
+O painel abre **sem senha** (login é opcional: `run.ps1 -Senha` / `./run.sh --senha`),
+escutando em `127.0.0.1` — visível só para esta máquina.
 Sem chaves de API, entra em **modo demo** — o pipeline inteiro roda com respostas simuladas.
 
 ---
@@ -87,7 +88,7 @@ ferramentas/Scout · memória · reputação · saúde · chaves de API · login
 | método | rota | o que faz |
 |---|---|---|
 | `GET` | `/api/health` | está configurado? tem 2FA? |
-| `POST` | `/api/setup` · `/api/login` · `/api/logout` | Porteiro (senha scrypt, token 30 d, rate limit, TOTP) |
+| `POST` | `/api/setup` · `/api/login` · `/api/logout` | Porteiro **opcional** (`SA_AUTH=on`): senha scrypt, token 30 d, rate limit, TOTP |
 | `GET` | `/api/estado` | modo, fila, contadores, domínios, tamanho do banco |
 | `POST` | `/api/sessoes` | convoca o conselho `{pergunta, agentes, duracao_min, dominio, pesquisa, scout, amnesia}` |
 | `GET` | `/api/sessoes` · `/api/sessoes/{sid}` | histórico · quadro completo (claims, conflitos, artefatos, fontes) |
@@ -103,7 +104,7 @@ ferramentas/Scout · memória · reputação · saúde · chaves de API · login
 **Testes** (v1 + v2):
 
 ```bash
-python -m pytest -q          # 49 testes
+python -m pytest -q          # 50 testes
 python -m superagente.mente.bench --demo   # benchmark de 10 tarefas
 ```
 

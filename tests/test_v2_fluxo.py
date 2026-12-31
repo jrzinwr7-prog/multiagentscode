@@ -148,22 +148,18 @@ def test_api_http_ponta_a_ponta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
     c = TestClient(A.app)
     with c:
-        assert c.get("/api/health").json()["configurado"] is False
-        assert c.get("/api/estado").status_code in (401, 428), "tudo protegido por login"
+        # login é opcional e nasce desligado: o painel abre direto
+        h_health = c.get("/api/health").json()
+        assert h_health["auth"] is False and h_health["setup_necessario"] is False
+        assert c.get("/api/estado").status_code == 200, "sem login por padrão"
+        assert c.get("/api/sessoes").json()["sessoes"] == []
 
-        r = c.post("/api/setup", json={"senha": "senha-bem-comprida"})
-        assert r.status_code == 200
-        h = {"Authorization": f"Bearer {r.json()['token']}"}
-
-        assert c.get("/api/estado", headers=h).json()["demo"] is True
-        assert c.get("/api/sessoes", headers=h).json()["sessoes"] == []
-
-        r = c.post("/api/sessoes", headers=h, json={"pergunta": "Como precificar um app de bairro?", "agentes": 2, "duracao_min": 5})
+        r = c.post("/api/sessoes", json={"pergunta": "Como precificar um app de bairro?", "agentes": 2, "duracao_min": 5})
         assert r.status_code == 200
         sid = r.json()["sid"]
 
         tipos: list[str] = []
-        with c.stream("GET", f"/api/sessoes/{sid}/stream?t={h['Authorization'][7:]}") as s:
+        with c.stream("GET", f"/api/sessoes/{sid}/stream") as s:
             for linha in s.iter_lines():
                 if not linha or linha.startswith(":"):
                     continue
@@ -175,9 +171,47 @@ def test_api_http_ponta_a_ponta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
                     break
         assert "sessao_concluida" in tipos and "delta" in tipos
 
-        d = c.get(f"/api/sessoes/{sid}", headers=h).json()
+        d = c.get(f"/api/sessoes/{sid}").json()
         assert d["sessao"]["estado"] == "concluida"
         assert d["artefatos"] and d["claims"]
-        assert c.get("/", headers=h).status_code == 200
+        assert c.get("/").status_code == 200
         assert c.get("/static2/app.js").status_code == 200
+    asyncio.run(gw.aclose())
+
+
+def test_api_com_login_ligado_exige_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """SA_AUTH=on: aí sim o painel pede senha (e o token vale)."""
+    from fastapi.testclient import TestClient
+
+    from superagente.mente import api as A
+    from superagente.mente.auth import Porteiro
+
+    db = DB(tmp_path / "api2.db")
+    st = Settings(demo="on", max_tokens=400, research=False)
+    gw = Gateway(st)
+    scout = Scout(db, ensaio=True, tools_dir=tmp_path / "tools")
+    vigia = Vigia(db)
+    monkeypatch.setattr(A, "db", db)
+    monkeypatch.setattr(A, "gateway", gw)
+    monkeypatch.setattr(A, "researcher", None)
+    monkeypatch.setattr(A, "scout", scout)
+    monkeypatch.setattr(A, "vigia", vigia)
+    monkeypatch.setattr(A, "conselho", Conselho(db, gw, st, None, scout, vigia))
+    monkeypatch.setattr(A, "trabalhos", Trabalhos(db, A.conselho))
+    monkeypatch.setattr(A, "porteiro", Porteiro(tmp_path / "auth2.json"))
+    monkeypatch.setattr(A, "AUTH_PADRAO", True)
+
+    c = TestClient(A.app)
+    with c:
+        h_health = c.get("/api/health").json()
+        assert h_health["auth"] is False and h_health["setup_necessario"] is True, "liga o login mas ainda sem senha"
+        assert c.get("/api/estado").status_code == 428
+
+        r = c.post("/api/setup", json={"senha": "senha-bem-comprida"})
+        assert r.status_code == 200 and r.json()["auth"] is True
+        tok = r.json()["token"]
+
+        assert c.get("/api/estado").status_code == 401, "sem token, nega"
+        assert c.get("/api/estado", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
+        assert c.get(f"/api/estado?t={tok}").status_code == 200, "token por query (EventSource)"
     asyncio.run(gw.aclose())

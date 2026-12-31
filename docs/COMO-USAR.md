@@ -29,10 +29,13 @@ Aqui você recebe a resposta que **sobreviveu** a três IAs discordando.
    ```
    **Linux/macOS:** `./run.sh`
 4. O terminal mostra um endereço: **http://localhost:8100**. Abra no navegador.
-5. Na primeira vez ele pede para **criar uma senha**. É a senha *deste painel*, guardada só na
-   sua máquina (ninguém tem acesso, nem nós). Escolha uma senha de verdade e guarde.
 
-Pronto. Não existe cadastro, não existe nuvem, não existe mensalidade.
+**Não tem senha, não tem cadastro, não tem nuvem.** O painel abre direto, e só quem está
+nesta máquina consegue acessar (ele escuta em `127.0.0.1`, que nem existe para os outros).
+
+Quer senha mesmo assim (por exemplo se for abrir para o celular)? Rode `run.ps1 -Senha`
+(ou `./run.sh --senha`) **uma vez** para criar a senha e entre com ela. Também dá para ligar
+2FA. Sem isso, o login fica desligado e não existe tela de senha.
 
 ---
 
@@ -151,7 +154,9 @@ Para pânico: **⛔ CONGELAR** — nada é instalado até você descongelar.
 - Roda **no seu computador**. O painel escuta em `127.0.0.1` (só você) por padrão.
 - Quer abrir no celular? Use **Tailscale** (rede privada) e rode `.\run.ps1 -Rede`.
   **Nunca** faça redirecionamento de porta no roteador.
-- Login com senha **sempre**, mesmo em rede privada. Dá para ligar 2FA (TOTP).
+- **Sem senha por padrão** (`SA_AUTH=off`): o painel só responde em `127.0.0.1`.
+  Se for abrir para a rede (`-Rede`), rode com `-Senha` — o script avisa se você esquecer.
+- Com senha ligada: token de 30 dias, limite de 5 tentativas/15 min e 2FA (TOTP) opcional.
 - Botão de **pânico**: `POST /api/panico` derruba todos os logins ativos.
 - Suas chaves ficam no `.env` da pasta e na memória do processo. Nenhuma chave é enviada
   para lugar nenhum além do próprio provedor.
@@ -179,6 +184,9 @@ python -m superagente.mente.bench --demo
 ```
 Ele roda 10 tarefas fixas e mostra a média. É assim que a gente mede se o conselho está
 melhorando de verdade (e não só “parecendo” melhor).
+
+**Ele pediu senha na primeira vez (na versão anterior).** Agora não pede mais: login é opcional
+e vem desligado. Se quiser, `run.ps1 -Senha`.
 
 **Windows reclamou do `.ps1`.** É a política padrão do PowerShell. Use o comando do §2 ou
 rode `python -m uvicorn superagente.mente.api:app --port 8100`.

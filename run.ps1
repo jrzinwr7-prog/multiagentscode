@@ -5,6 +5,9 @@
 #  Outra porta:     .\run.ps1 -Port 8200
 #  Sem chaves:      .\run.ps1 -Demo        (roda o modo simulado)
 #  Acessar do celular/Tailscale:  .\run.ps1 -Rede
+#  Exigir senha:    .\run.ps1 -Senha       (login ligado)
+#
+#  Padrão: SEM senha (é a sua máquina, 127.0.0.1).
 #
 #  Se o PowerShell reclamar de política de execução:
 #    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
@@ -12,7 +15,8 @@
 param(
   [int]$Port = 8100,
   [switch]$Rede,
-  [switch]$Demo
+  [switch]$Demo,
+  [switch]$Senha
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,6 +54,7 @@ if (-not $ok) {
 $env:SA_PORT = "$Port"
 if ($Rede) { $env:SA_HOST = "0.0.0.0" } else { $env:SA_HOST = "127.0.0.1" }
 if ($Demo) { $env:SA_DEMO = "on" }
+if ($Senha) { $env:SA_AUTH = "on" }   # sem -Senha, vale o .env (padrão: off)
 if (-not $env:SA_DATA_DIR) { $env:SA_DATA_DIR = Join-Path $PSScriptRoot "data" }
 
 # ---------- endereços ----------
@@ -67,6 +72,9 @@ if ($Rede) {
   Write-Host "  (só use -Rede em rede privada: Tailscale, Wi-Fi de casa)" -ForegroundColor DarkYellow
 }
 if ($Demo) { Write-Host "  Modo DEMO ligado: respostas simuladas, nenhuma chave usada." -ForegroundColor Yellow }
+if ($Rede -and -not $Senha) {
+  Write-Host "  ATENCAO: painel aberto na rede e SEM senha. Use -Senha quando for -Rede." -ForegroundColor DarkYellow
+}
 Write-Host "  Ctrl+C para parar." -ForegroundColor DarkGray
 Write-Host ""
 

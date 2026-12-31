@@ -16,7 +16,7 @@ from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -54,6 +54,27 @@ vigia: Vigia | None = None
 conselho: Conselho | None = None
 trabalhos: Trabalhos | None = None
 porteiro: Porteiro | None = None
+
+# Login é OPCIONAL e vem desligado: o app nasce sem senha (roda na sua máquina,
+# em 127.0.0.1). Para exigir senha: SA_AUTH=on no .env e configure pelo painel.
+AUTH_PADRAO = os.getenv("SA_AUTH", "off").strip().lower() in {"1", "true", "sim", "yes", "on", "ligado"}
+
+
+def auth_ligado() -> bool:
+    """Só exige login se SA_AUTH=on E existir senha configurada."""
+    s = servicos()
+    return AUTH_PADRAO and s["porteiro"].configurado
+
+
+def protecao() -> dict[str, Any]:
+    s = servicos()
+    p = s["porteiro"]
+    return {
+        "auth": auth_ligado(),
+        "configurado": p.configurado,
+        "setup_necessario": AUTH_PADRAO and not p.configurado,
+        "totp": bool(p.data.get("totp")),
+    }
 
 
 # --------------------------------------------------------------------- serviços
@@ -106,8 +127,9 @@ def _token(request: Request) -> str | None:
 
 
 async def exigir_login(request: Request) -> str:
-    s = servicos()
-    p: Porteiro = s["porteiro"]
+    if not AUTH_PADRAO:
+        return ""  # sem login: o painel é aberto (uso local)
+    p: Porteiro = servicos()["porteiro"]
     if not p.configurado:
         raise HTTPException(428, "configure a senha primeiro")
     token = _token(request)
@@ -160,12 +182,7 @@ class ScoutPayload(BaseModel):
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
     s = servicos()
-    return {
-        "ok": True,
-        "configurado": s["porteiro"].configurado,
-        "totp": bool(s["porteiro"].data.get("totp")),
-        "versao": app.version,
-    }
+    return {"ok": True, **protecao(), "versao": app.version}
 
 
 @app.post("/api/setup")
@@ -179,7 +196,7 @@ async def setup(payload: SetupPayload, request: Request) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     token = p.login(payload.senha, ip=_ip(request))
-    return {"ok": True, "token": token, **info}
+    return {"ok": True, "token": token, "auth": auth_ligado(), **info}
 
 
 @app.post("/api/login")
@@ -336,7 +353,7 @@ async def detalhe(sid: str, _: str = Depends(exigir_login)) -> dict[str, Any]:
 async def stream(sid: str, request: Request, desde: int = 0) -> StreamingResponse:
     s = servicos()
     p: Porteiro = s["porteiro"]
-    if not p.validar(_token(request)):
+    if AUTH_PADRAO and not p.validar(_token(request)):
         raise HTTPException(401, "não autenticado")
     if not s["db"].get_sessao(sid):
         raise HTTPException(404, "sessão não encontrada")
@@ -493,6 +510,7 @@ async def saude(_: str = Depends(exigir_login)) -> dict[str, Any]:
     d: DB = s["db"]
     return {
         "demo": demo,
+        "protecao": protecao(),
         "probe": resultados,
         "usaveis": sorted(usaveis),
         "chaves": {p.slug: len(SETTINGS.keys_for(p.slug)) for p in PROVIDERS},
@@ -572,8 +590,8 @@ async def index() -> FileResponse:
 
 
 @app.get("/favicon.ico")
-async def favicon() -> JSONResponse:
-    return JSONResponse({}, status_code=204)
+async def favicon() -> Response:
+    return Response(status_code=204)
 
 
 def main() -> None:

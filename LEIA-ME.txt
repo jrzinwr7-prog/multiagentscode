@@ -25,10 +25,13 @@
    Abra esse endereço no navegador.
 
 PRIMEIRA VEZ NO NAVEGADOR
-   - crie a senha do painel (fica só na sua máquina)
+   - o painel abre DIRETO, sem senha e sem cadastro
    - clique em "⚙ APIs" e cole 2 chaves grátis
    - volte em "◈ Sessões", escreva sua pergunta e
      clique em "✦ Convocar conselho"
+
+   Quer senha mesmo assim (ex.: abrir no celular)?
+   Rode uma vez:   .\run.ps1 -Senha
 
 SEM CHAVES NÃO TEM PROBLEMA
    O sistema abre em MODO DEMO: tudo funciona, mas as
