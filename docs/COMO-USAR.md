@@ -96,6 +96,22 @@ Ao voltar em **Sessões**, clique na sessão e você vê tudo o que aconteceu.
 No painel direito aparece a **resposta final** com o nível de confiança e as lacunas assumidas.
 É isso que você leva.
 
+### E se você pedir algo que vira arquivo (jogo, página, script)?
+
+O conselho não deixa o código preso no chat. Todo bloco de código da resposta final é
+**gravado como arquivo de verdade** em `data/saidas/<sessão>/`, e aparece no painel no card
+**⬇ arquivos gerados**, com dois botões:
+
+- **abrir** — abre o arquivo numa aba nova (um `jogo.html` já roda ali);
+- **baixar** — salva onde você quiser.
+
+O caminho completo da pasta também aparece no card, para você ir direto pelo Explorer.
+
+> Se o juiz não conseguir fechar a resposta (provedor fora do ar, cota estourada), o conselho
+> **não devolve vazio**: ele monta a resposta com as entregas dos agentes, marca em vermelho
+> “o juiz não respondeu” e grava os arquivos do mesmo jeito. Você vê o motivo no log e no
+> `.md` exportado (seção *Diagnóstico da sessão*).
+
 ### Se o orçamento apertar
 Ao chegar em **80%** do tempo/tokens, o conselho entra em **fechamento**: pula tribunal e debate
 e corre para juiz → auditoria → memória, para não te deixar sem resposta.
@@ -177,6 +193,10 @@ Para pânico: **⛔ CONGELAR** — nada é instalado até você descongelar.
 
 **Posso rodar duas sessões ao mesmo tempo?** Elas entram numa fila e rodam uma por vez —
 de propósito, para não estourar a cota grátis.
+
+**Deu erro em tudo / resposta vazia.** Vá em **✚ Saúde → testar de verdade**: ele faz uma
+chamada mínima em cada provedor e mostra o erro exato (chave inválida, cota, tempo esgotado).
+O log da sessão e o `.md` exportado também trazem esses avisos.
 
 **Como sei que está funcionando?** Em **✚ Saúde → benchmark**, ou no terminal:
 ```bash

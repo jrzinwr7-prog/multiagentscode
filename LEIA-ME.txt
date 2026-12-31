@@ -33,6 +33,12 @@ PRIMEIRA VEZ NO NAVEGADOR
    Quer senha mesmo assim (ex.: abrir no celular)?
    Rode uma vez:   .\run.ps1 -Senha
 
+ONDE FICAM OS ARQUIVOS QUE ELE CRIA
+   Pediu um jogo/página/script? O código é gravado em
+   C:\SuperAgente\data\saidas\<sessão>\
+   e aparece no painel em "⬇ arquivos gerados"
+   (botões abrir e baixar).
+
 SEM CHAVES NÃO TEM PROBLEMA
    O sistema abre em MODO DEMO: tudo funciona, mas as
    respostas são simuladas (só para você ver as telas).

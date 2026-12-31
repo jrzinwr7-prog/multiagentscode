@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import mimetypes
 import os
 import time
 from pathlib import Path
@@ -25,8 +26,8 @@ from ..config import SETTINGS
 from ..connectivity import PROBE
 from ..gateway import Gateway
 from ..research import WebResearcher
-from ..roster import build_roster, demo_roster
-from . import nomos
+from ..roster import AgentSpec, build_roster, demo_roster
+from . import nomos, saidas
 from .auth import Porteiro
 from .budget import Orcamento
 from .conselho import Conselho
@@ -37,7 +38,7 @@ from .vigia import Vigia
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web2"
 
-app = FastAPI(title="SuperAgente 2", version="2.0.0-dev", docs_url="/api/docs")
+app = FastAPI(title="SuperAgente 2", version="2.1.0", docs_url="/api/docs")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -346,7 +347,36 @@ async def detalhe(sid: str, _: str = Depends(exigir_login)) -> dict[str, Any]:
         "messages": d.messages(sid),
         "becos": d.becos(sid),
         "eventos_total": d.ultimo_seq(sid),
+        "arquivos": saidas.arquivos_no_disco(sid),
+        "pasta_saidas": str(saidas.pasta_da_sessao(sid)),
     }
+
+
+@app.get("/api/sessoes/{sid}/arquivos")
+async def arquivos(sid: str, _: str = Depends(exigir_login)) -> dict[str, Any]:
+    s = servicos()
+    if not s["db"].get_sessao(sid):
+        raise HTTPException(404, "sessão não encontrada")
+    lista = saidas.arquivos_no_disco(sid)
+    for a in lista:
+        a["url"] = f"/api/sessoes/{sid}/arquivos/{a['nome']}"
+        a["url_inline"] = f"/api/sessoes/{sid}/arquivos/{a['nome']}?inline=1"
+    return {"pasta": str(saidas.pasta_da_sessao(sid)), "arquivos": lista}
+
+
+@app.get("/api/sessoes/{sid}/arquivos/{nome}")
+async def baixar(sid: str, nome: str, inline: int = 0, _: str = Depends(exigir_login)) -> FileResponse:
+    s = servicos()
+    if not s["db"].get_sessao(sid):
+        raise HTTPException(404, "sessão não encontrada")
+    caminho = saidas.abrir(sid, nome)
+    if caminho is None:
+        raise HTTPException(404, "arquivo não encontrado")
+    tipo = mimetypes.guess_type(caminho.name)[0] or "text/plain"
+    if tipo.startswith("text/") or tipo in ("application/javascript", "application/json", "image/svg+xml"):
+        tipo += "; charset=utf-8"
+    disp = f'inline; filename="{caminho.name}"' if inline else f'attachment; filename="{caminho.name}"'
+    return FileResponse(caminho, media_type=tipo, headers={"Content-Disposition": disp})
 
 
 @app.get("/api/sessoes/{sid}/stream")
@@ -528,6 +558,45 @@ async def saude(_: str = Depends(exigir_login)) -> dict[str, Any]:
 async def saude_probe(_: str = Depends(exigir_login)) -> dict[str, Any]:
     resultados = await PROBE.run(SETTINGS, force=True)
     return {"ok": True, "probe": resultados, "usaveis": sorted(PROBE.usable())}
+
+
+@app.post("/api/testar")
+async def testar(payload: dict[str, Any] | None = None, _: str = Depends(exigir_login)) -> dict[str, Any]:
+    """Faz uma chamada real mínima em cada provedor e devolve o erro, se houver."""
+    s = servicos()
+    gw: Gateway = s["gateway"]
+    pedido = (payload or {}).get("provider") or ""
+    slugs = [pedido] if pedido else [p.slug for p in PROVIDERS if SETTINGS.keys_for(p.slug) or not p.requires_key]
+    resultados = []
+    for slug in slugs:
+        prov = resolve_provider(slug)
+        if prov is None:
+            resultados.append({"provider": slug, "ok": False, "erro": "provedor desconhecido"})
+            continue
+        modelo = prov.models[0].id
+        spec = AgentSpec(id="teste", name="teste", provider=slug, model=modelo, tier=2, persona="juiz")
+        try:
+            res = await gw.chat(
+                spec,
+                [{"role": "user", "content": "responda apenas: ok"}],
+                kind="teste",
+                max_tokens=12,
+                timeout=25.0,
+                temperature=0.0,
+            )
+            resultados.append(
+                {
+                    "provider": slug,
+                    "modelo": modelo,
+                    "ok": bool(res.ok),
+                    "erro": (res.error or "")[:300],
+                    "texto": (res.text or "").strip()[:60],
+                    "tokens": (res.tokens_in or 0) + (res.tokens_out or 0),
+                }
+            )
+        except Exception as exc:  # noqa: BLE001
+            resultados.append({"provider": slug, "modelo": modelo, "ok": False, "erro": f"{type(exc).__name__}: {exc}"[:300]})
+    return {"resultados": resultados, "demo": (await _demo_status())[0]}
 
 
 @app.get("/api/providers")

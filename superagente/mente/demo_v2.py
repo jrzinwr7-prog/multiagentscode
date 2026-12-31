@@ -282,6 +282,135 @@ def tribunal(papel: str, hint: dict) -> str:
 
 
 # --------------------------------------------------------------------- juiz
+
+_JOGO = """<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Estrelas do Vale — jogo 2D</title>
+<style>
+  :root { --ceu:#0b1026; --noite:#141a3a; --menta:#5eead4; --ouro:#fbbf24; }
+  * { box-sizing:border-box; }
+  body { margin:0; height:100vh; display:grid; place-items:center; background:radial-gradient(circle at 50% 0%, #1b2350, var(--ceu) 70%); font-family:system-ui,sans-serif; color:#e8ecf4; overflow:hidden; }
+  #palco { position:relative; width:min(92vw,760px); height:min(70vh,460px); border-radius:16px; overflow:hidden;
+           border:1px solid rgba(94,234,212,.35); box-shadow:0 30px 80px -30px rgba(94,234,212,.45); background:linear-gradient(#101736,#070a18); }
+  canvas { display:block; width:100%; height:100%; }
+  .hud { position:absolute; inset:12px 14px auto; display:flex; justify-content:space-between; font-size:.82rem; letter-spacing:.08em; text-transform:uppercase; color:#9fb0c9; pointer-events:none; }
+  .hud b { color:var(--menta); }
+  #fim { position:absolute; inset:0; display:none; place-items:center; text-align:center; background:rgba(4,7,18,.82); }
+  #fim.on { display:grid; }
+  #fim h1 { margin:0 0 6px; font-size:1.6rem; color:var(--ouro); }
+  #fim button { margin-top:14px; padding:10px 18px; border-radius:10px; border:0; font-weight:700; cursor:pointer;
+                background:linear-gradient(140deg,var(--menta),#38b2a4); color:#04231f; }
+  .dica { position:absolute; bottom:10px; width:100%; text-align:center; font-size:.72rem; color:#6b7488; }
+</style>
+</head>
+<body>
+<div id="palco">
+  <canvas id="c" width="760" height="460"></canvas>
+  <div class="hud"><span>✦ <b id="pts">0</b> estrelas</span><span>vidas <b id="vidas">3</b></span></div>
+  <div id="fim"><div><h1>Fim de jogo</h1><p id="recorde">Você coletou 0 estrelas.</p><button onclick="reiniciar()">jogar de novo</button></div></div>
+  <div class="dica">setas / A-D para mover · espaço para saltar</div>
+</div>
+<script>
+const cv = document.getElementById("c"), cx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+let jogador, estrelas, pontos, vidas, chao, rodando, t;
+
+function reiniciar() {
+  jogador = { x: 80, y: 0, vx: 0, vy: 0, r: 14, noChao: false };
+  chao = 60;
+  estrelas = [];
+  pontos = 0; vidas = 3; rodando = true; t = 0;
+  document.getElementById("fim").classList.remove("on");
+  for (let i = 0; i < 7; i++) estrelas.push({ x: 120 + i * 90, y: 120 + Math.random() * 180, r: 9, pega: false, fase: Math.random() * 6 });
+}
+const teclas = {};
+addEventListener("keydown", (e) => { teclas[e.key.toLowerCase()] = true; if (e.key === " ") e.preventDefault(); });
+addEventListener("keyup", (e) => { teclas[e.key.toLowerCase()] = false; });
+
+function passo() {
+  if (!rodando) return;
+  t += 0.016;
+  const vel = 3.2;
+  if (teclas["arrowleft"] || teclas["a"]) jogador.vx = -vel;
+  else if (teclas["arrowright"] || teclas["d"]) jogador.vx = vel;
+  else jogador.vx *= 0.8;
+
+  jogador.vy += 0.55;
+  jogador.x += jogador.vx;
+  jogador.y += jogador.vy;
+  jogador.x = Math.max(20, Math.min(W - 20, jogador.x));
+  if (jogador.y > H - chao - jogador.r) { jogador.y = H - chao - jogador.r; jogador.vy = 0; jogador.noChao = true; }
+  else jogador.noChao = false;
+  if ((teclas[" "] || teclas["arrowup"] || teclas["w"]) && jogador.noChao) { jogador.vy = -11; jogador.noChao = false; }
+
+  for (const e of estrelas) {
+    if (e.pega) continue;
+    const d = Math.hypot(e.x - jogador.x, e.y - jogador.y);
+    if (d < e.r + jogador.r) { e.pega = true; pontos++; document.getElementById("pts").textContent = pontos; }
+  }
+  if (estrelas.every((e) => e.pega)) { vidas = Math.max(0, vidas - 0); terminar("Você pegou TODAS as estrelas!"); }
+  if (t > 45) terminar("O tempo acabou.");
+  requestAnimationFrame(() => { desenhar(); passo(); });
+}
+
+function terminar(msg) {
+  rodando = false;
+  document.getElementById("recorde").textContent = msg + " Estrelas: " + pontos + ".";
+  document.getElementById("fim").classList.add("on");
+}
+
+function desenhar() {
+  cx.clearRect(0, 0, W, H);
+  // céu com estrelas de fundo
+  cx.fillStyle = "#0a0f24"; cx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 60; i++) {
+    const x = (i * 137.5) % W, y = (i * 71.3) % (H - chao);
+    cx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(t + i));
+    cx.fillStyle = "#9fb0c9"; cx.fillRect(x, y, 1.6, 1.6);
+  }
+  cx.globalAlpha = 1;
+  // chão
+  const g = cx.createLinearGradient(0, H - chao, 0, H);
+  g.addColorStop(0, "#123"); g.addColorStop(1, "#0a1220");
+  cx.fillStyle = g; cx.fillRect(0, H - chao, W, chao);
+  cx.strokeStyle = "rgba(94,234,212,.35)"; cx.lineWidth = 1.5;
+  cx.beginPath(); cx.moveTo(0, H - chao); cx.lineTo(W, H - chao); cx.stroke();
+
+  // estrelas coletáveis
+  for (const e of estrelas) {
+    if (e.pega) continue;
+    const oy = Math.sin(t * 2 + e.fase) * 5;
+    cx.save(); cx.translate(e.x, e.y + oy); cx.rotate(t + e.fase);
+    cx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? e.r * 0.45 : e.r;
+      const a = (Math.PI / 5) * i - Math.PI / 2;
+      cx[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    cx.closePath();
+    cx.fillStyle = "#fbbf24"; cx.shadowColor = "#fbbf24"; cx.shadowBlur = 18; cx.fill();
+    cx.restore();
+  }
+  // jogador
+  cx.save();
+  cx.shadowColor = "#5eead4"; cx.shadowBlur = 22;
+  cx.beginPath(); cx.arc(jogador.x, jogador.y, jogador.r, 0, Math.PI * 2);
+  cx.fillStyle = "#5eead4"; cx.fill();
+  cx.restore();
+  cx.fillStyle = "#04231f";
+  cx.beginPath(); cx.arc(jogador.x - 4, jogador.y - 3, 2.2, 0, 7); cx.fill();
+  cx.beginPath(); cx.arc(jogador.x + 4, jogador.y - 3, 2.2, 0, 7); cx.fill();
+}
+
+reiniciar(); passo();
+</script>
+</body>
+</html>"""
+
+
 def juiz(hint: dict) -> str:
     q = _q(hint)
     kws = palavras(q, 4)
@@ -296,6 +425,18 @@ def juiz(hint: dict) -> str:
                 if item not in bullets:
                     bullets.append(item)
     bullets = bullets[:5] or ["Definir o critério de sucesso antes de agir.", "Testar barato antes de comprometer recurso."]
+
+    if any(k in q.lower() for k in ("jogo", "game", "html", "site", "página", "pagina", "app")):
+        return (
+            "## Pronto: um jogo 2D completo, em um arquivo só\n\n"
+            "Salve como `jogo.html` e abra com dois cliques. Sem instalação, sem internet, sem dependência.\n"
+            "Setas ou A/D para mover, espaço para pular, pegue as 7 estrelas.\n\n"
+            "jogo.html\n```html\n" + _JOGO + "\n```\n\n"
+            "```meta\n"
+            '{"confianca": 88, "concordancias": ["arquivo autocontido", "roda offline"], '
+            '"discordancias": [], "lacunas": ["não testei no seu navegador"], '
+            '"proximos_passos": ["abrir o jogo.html", "dizer o que mudar"]}\n```'
+        )
 
     corpo = [
         f"## Resposta",

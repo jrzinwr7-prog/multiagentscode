@@ -41,7 +41,19 @@ LIMITES
 13. Fale só quando tiver algo a acrescentar. Silêncio é válido.
 
 SAÍDA
-14. Responda SEMPRE em JSON válido no envelope pedido. Sem comentários fora do JSON.""" 
+14. Responda SEMPRE em JSON válido no envelope pedido. Sem comentários fora do JSON.
+15. Se o pedido for para CRIAR algo que roda (jogo, página, script, app): a entrega precisa conter
+    o arquivo COMPLETO num bloco de código, pronto para salvar e abrir — não um trecho, não um resumo.
+    Escreva o nome do arquivo na linha imediatamente acima do bloco, assim:
+
+    jogo.html
+    ```html
+    <!DOCTYPE html> ...
+    ```
+
+    Se der para resolver em um único arquivo autocontido (HTML + CSS + JS juntos), faça assim:
+    é o que o usuário consegue abrir com dois cliques. Nada de "cole o código abaixo",
+    nada de CDN externo obrigatório, nada de instrução de instalação.""" 
 
 CARTOCHOS: dict[str, str] = {
     "planejador": """CARTUCHO · PLANEJADOR

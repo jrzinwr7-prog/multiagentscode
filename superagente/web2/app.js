@@ -342,6 +342,7 @@ async function atualizarDetalhe(inicial = false) {
   renderConflitos();
   renderBecos();
   renderArtefatos();
+  renderArquivos();
   renderFinal();
   renderFontes();
   renderLog();
@@ -496,6 +497,35 @@ function renderArtefatos() {
     .join("");
 }
 
+function renderArquivos() {
+  const lista = (S.det && S.det.arquivos) || [];
+  const card = $("#cardArquivos");
+  if (!lista.length) { card.hidden = true; return; }
+  card.hidden = false;
+  $("#arquivosInfo").textContent = `${lista.length} arquivo(s) no seu disco`;
+  $("#listaArquivos").innerHTML = lista
+    .map((a) => {
+      const ext = (a.nome.split(".").pop() || "").toLowerCase();
+      const ico = { html: "🌐", css: "🎨", js: "⚙", py: "🐍", json: "🗂", md: "📄", svg: "🖼" }[ext] || "📄";
+      const base = `/api/sessoes/${S.sid}/arquivos/${encodeURIComponent(a.nome)}`;
+      return `<div class="arquivo">
+        <div>
+          <div class="nome">${ico} ${esc(a.nome)}</div>
+          <div class="tam">${(a.bytes / 1024).toFixed(1)} KB</div>
+        </div>
+        <div class="btns">
+          <button class="btn" data-abrir="${esc(base)}">abrir</button>
+          <a class="btn ghost" href="${esc(base)}" download="${esc(a.nome)}">baixar</a>
+        </div>
+      </div>`;
+    })
+    .join("");
+  $$("#listaArquivos [data-abrir]").forEach((b) => {
+    b.onclick = () => window.open(b.dataset.abrir + "?inline=1", "_blank");
+  });
+  $("#pastaSaidas").textContent = S.det.pasta_saidas ? `pasta: ${S.det.pasta_saidas}` : "";
+}
+
 function renderFinal() {
   const s = S.det.sessao;
   const meta = s.meta_json || {};
@@ -503,10 +533,20 @@ function renderFinal() {
   if (!s.final) { card.hidden = true; return; }
   card.hidden = false;
   $("#finalJuiz").textContent = meta.juiz ? `juiz: ${meta.juiz}` : "";
+  const antes = $("#finalCorpo");
+  if (meta.fallback && !$("#cardFinal .aviso-final")) {
+    const box = document.createElement("div");
+    box.className = "aviso-final";
+    box.innerHTML = `<b>O juiz não respondeu.</b> Esta resposta foi montada com as entregas do conselho
+      (sem consolidação final). Motivo: ${esc(meta.motivo_fallback || "provedor não devolveu texto")}.
+      Vale como rascunho — confira antes de usar.`;
+    antes.parentNode.insertBefore(box, antes);
+  }
   const conf = Number(meta.confianca || meta.juiz?.confianca || 0);
   $("#confBar").innerHTML = conf
     ? `<span>confiança ${conf}%</span><div class="track"><div class="fill" style="width:${Math.min(100, conf)}%"></div></div>`
     : "";
+  $("#cardFinal").querySelectorAll(".aviso-final").forEach((n) => n.remove());
   $("#finalCorpo").innerHTML = md(s.final);
   const blocos = [];
   const add = (t, arr) => { if (arr && arr.length) blocos.push(`<div class="meta-bloco"><div class="t">${t}</div><ul>${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`); };
@@ -685,6 +725,16 @@ function tratarEvento(e) {
       logar("fim", "sessão interrompida (pode retomar)", "erro");
       atualizarDetalhe();
       break;
+    case "arquivos_salvos":
+      logar("arquivos", `${(e.arquivos || []).length} arquivo(s) gravados`, "ok");
+      toast(`Arquivos salvos: <b>${(e.arquivos || []).join(", ")}</b>`);
+      marcarAtualizacao();
+      break;
+    case "juiz_falhou":
+      logar("juiz", `falhou: ${e.motivo || ""}`, "erro");
+      toast(`O juiz não respondeu (${esc(e.motivo || "sem texto")}). Montei a resposta com as entregas.`, "erro");
+      marcarAtualizacao();
+      break;
     case "erro":
       logar("erro", e.msg || "", "erro");
       break;
@@ -725,6 +775,15 @@ function baixarSessao() {
   }
   if ((S.det.sources || []).length) {
     L.push("## Fontes", "", ...S.det.sources.map((f) => `- [${f.titulo || f.url}](${f.url})`), "");
+  }
+  const problemas = (S.logEventos || []).filter((e) => e.cls === "erro" || /aviso|falhou|erro/i.test(e.tipo));
+  if (problemas.length) {
+    L.push("## Diagnóstico da sessão", "");
+    problemas.slice(-12).forEach((e) => L.push(`- \`${e.tipo}\` ${e.txt}`));
+    L.push("");
+  }
+  if ((S.det.arquivos || []).length) {
+    L.push("## Arquivos gerados", "", ...S.det.arquivos.map((a) => `- ${a.nome} (${(a.bytes / 1024).toFixed(1)} KB) — ${S.det.pasta_saidas}`), "");
   }
   L.push("---", `gerado por SuperAgente 2 · ${new Date().toLocaleString("pt-BR")}`);
   const blob = new Blob([L.join("\n")], { type: "text/markdown;charset=utf-8" });
@@ -957,6 +1016,33 @@ async function carregarSaude() {
     });
   } catch { /* avisado */ }
 }
+
+$("#btnTestarModelos").onclick = async () => {
+  const box = $("#resultadoTeste");
+  const btn = $("#btnTestarModelos");
+  btn.disabled = true;
+  box.innerHTML = `<div class="dim">chamando cada provedor de verdade… (pode levar ~30s)</div>`;
+  try {
+    const r = await api("/api/testar", { metodo: "POST", corpo: {} });
+    const lista = r.resultados || [];
+    if (!lista.length) {
+      box.innerHTML = `<div class="dim">nenhum provedor com chave configurada. Cole uma chave acima.</div>`;
+      return;
+    }
+    box.innerHTML = lista
+      .map(
+        (x) => `<div class="teste-linha ${x.ok ? "ok" : "falha"}">
+          <span>${esc(x.provider)}</span>
+          <span>${x.ok ? `✅ respondeu: ${esc(x.texto || "(vazio)")} · ${x.tokens} tokens` : `❌ ${esc(x.erro || "sem resposta")}`}</span>
+        </div>`
+      )
+      .join("");
+  } catch (e) {
+    box.innerHTML = `<div class="teste-linha falha"><span>erro</span><span class="err">${esc(e.message)}</span></div>`;
+  } finally {
+    btn.disabled = false;
+  }
+};
 
 $("#btnProbe").onclick = async () => {
   const r = await api("/api/saude/probe", { metodo: "POST" });

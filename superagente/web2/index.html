@@ -191,6 +191,12 @@
         </div>
 
         <div class="col-dir">
+          <div class="card" id="cardArquivos" hidden>
+            <div class="card-head">⬇ arquivos gerados <span class="dim" id="arquivosInfo"></span></div>
+            <div id="listaArquivos" class="arquivos"></div>
+            <div class="pasta" id="pastaSaidas"></div>
+          </div>
+
           <div class="card destaque" id="cardFinal" hidden>
             <div class="card-head">✧ resposta final <span class="dim" id="finalJuiz"></span></div>
             <div class="conf" id="confBar"></div>
@@ -285,6 +291,8 @@
       <div class="card">
         <div class="card-head">chaves de API <span class="dim">cole várias separadas por vírgula</span></div>
         <button class="btn ghost" id="btnProbe">testar conexões</button>
+        <button class="btn" id="btnTestarModelos">testar de verdade (1 chamada por provedor)</button>
+        <div id="resultadoTeste" class="teste-resultado"></div>
         <div id="listaProviders" class="providers"></div>
       </div>
     </section>

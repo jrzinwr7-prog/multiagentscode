@@ -119,6 +119,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .btn.primario:hover { filter: brightness(1.07); }
 .btn.grande { width: 100%; padding: 14px; font-size: 1rem; margin-top: 14px; }
 .btn.ghost { background: transparent; }
+a.btn { display: inline-block; text-decoration: none; text-align: center; }
 .btn.perigo { border-color: rgba(248,113,113,.45); color: #ffb4b4; }
 .btn.perigo:hover { background: rgba(248,113,113,.12); }
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
@@ -434,3 +435,31 @@ table.tab tr:hover td { background: rgba(255,255,255,.02); }
   .rail-status { margin-top: 0; }
   .palco { padding: 18px; }
 }
+
+/* ------------------------------------------------------------- arquivos gerados */
+.arquivos { display: flex; flex-direction: column; gap: 8px; }
+.arquivo {
+  display: flex; align-items: center; gap: 12px; justify-content: space-between;
+  border: 1px solid rgba(94,234,212,.3); background: rgba(94,234,212,.06);
+  border-radius: var(--r-sm); padding: 10px 12px;
+}
+.arquivo .nome { font-family: var(--mono); font-size: .86rem; color: var(--txt); word-break: break-all; }
+.arquivo .tam { font-family: var(--mono); font-size: .68rem; color: var(--dim); }
+.arquivo .btns { display: flex; gap: 6px; }
+.arquivo .btns .btn { padding: 6px 10px; font-size: .76rem; }
+.pasta {
+  margin-top: 10px; font-family: var(--mono); font-size: .68rem; color: var(--dim);
+  word-break: break-all; border-top: 1px dashed var(--linha); padding-top: 8px;
+}
+.aviso-final {
+  border: 1px solid rgba(248,113,113,.45); background: rgba(248,113,113,.08);
+  border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 12px; font-size: .84rem;
+  color: #ffc9c9;
+}
+
+.teste-resultado { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.teste-linha { display: grid; grid-template-columns: 110px 1fr; gap: 10px; font-family: var(--mono); font-size: .76rem;
+               border-left: 3px solid var(--linha-forte); padding: 6px 10px; background: rgba(0,0,0,.2); border-radius: 6px; }
+.teste-linha.ok { border-left-color: var(--verde); }
+.teste-linha.falha { border-left-color: var(--vermelho); }
+.teste-linha .err { color: #ffc9c9; word-break: break-word; }

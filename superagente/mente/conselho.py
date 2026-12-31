@@ -23,6 +23,7 @@ from ..llm import extract_json
 from ..models import AgentSpec
 from . import nomos, tribunal
 from .budget import Controle, Consumo, Orcamento
+from . import saidas
 from .db import DATA_DIR, DB
 from .envelope import PEDIDO_FORMATO, Envelope, parse, resumo_para_juiz
 from .scout import Scout
@@ -637,13 +638,88 @@ class Conselho:
         corpo, meta = _split_meta(texto)
         if not corpo.strip() and env and env.entrega:
             corpo, meta = _split_meta(env.entrega)
-        if not corpo:
-            corpo = "(o juiz não conseguiu produzir a resposta final)"
+        if not corpo.strip():
+            # o juiz não respondeu: não deixa o usuário na mão
+            motivo = (env.erro if env and env.erro else "").strip() or "o provedor não devolveu texto"
+            corpo = self._final_de_emergencia(ctx, motivo)
+            meta = {**meta, "fallback": True, "motivo_fallback": motivo}
+            await emit({"type": "juiz_falhou", "motivo": motivo})
+            await emit({"type": "aviso", "msg": f"juiz não respondeu ({motivo}) — montei a resposta com as entregas"})
         db.set_sessao(ctx["sid"], final=corpo, meta_json={**(ctx["sess"].get("meta_json") or {}), **meta, "juiz": juiz["nome"]})
         ctx["sess"]["final"] = corpo
         ctx["sess"]["meta_json"] = {**(ctx["sess"].get("meta_json") or {}), **meta}
         db.add_artifact(ctx["sid"], "resposta final", corpo, juiz["id"], etapa="final")
         await emit({"type": "juiz_resposta", "juiz": juiz["nome"], "final": corpo, "meta": meta})
+        await self._publicar_arquivos(ctx, corpo)
+
+    def _final_de_emergencia(self, ctx: dict, motivo: str) -> str:
+        """Junta o que existe (entregas + claims) quando o juiz não responde."""
+        db = self.db
+        entregas = db.artefatos(ctx["sid"], etapa="entrega")
+        melhor, melhor_tam = None, -1
+        for e in entregas:
+            txt = db.conteudo_artefato(e["id"]) or ""
+            if len(txt) > melhor_tam:
+                melhor, melhor_tam = (e, txt), len(txt)
+        confirmados = db.claims_confirmados(ctx["sid"], ctx["dominio"], limite=12)
+        conflitos = [c for c in db.conflitos(ctx["sid"], "fechado")]
+        L = [
+            "## Resposta montada sem o juiz",
+            "",
+            f"> O juiz não respondeu ({motivo}). Isto é o material do conselho **sem a consolidação final**:",
+            "> o conteúdo está aí, mas ninguém passou o pente. Vale como rascunho — não como resposta fechada.",
+            "",
+        ]
+        if melhor:
+            nome = next((a["nome"] for a in ctx["agentes"] if a["id"] == melhor[0]["autor"]), melhor[0]["autor"])
+            L += [f"### Entrega principal — {nome}", "", melhor[1], ""]
+        outros = [e for e in entregas if melhor and e["id"] != melhor[0]["id"]]
+        for e in outros[:2]:
+            txt = (db.conteudo_artefato(e["id"]) or "").strip()
+            if not txt:
+                continue
+            nome = next((a["nome"] for a in ctx["agentes"] if a["id"] == e["autor"]), e["autor"])
+            L += [f"### Complemento — {nome}", "", txt[:2500], ""]
+        if confirmados:
+            L += ["### Pontos que sobreviveram", ""]
+            L += [f"- {c['texto']}" for c in confirmados]
+            L.append("")
+        if conflitos:
+            L += ["### Contradições julgadas", ""]
+            L += [f"- **{c['veredito']}** — {c['justificativa'][:200]}" for c in conflitos]
+            L.append("")
+        L += ["```meta", '{"confianca": 0, "fallback": true, "lacunas": ["consolidação final não executada"]}', "```"]
+        return "\n".join(L)
+
+    async def _publicar_arquivos(self, ctx: dict, texto: str) -> None:
+        """Extrai o código da resposta e grava como arquivo de verdade no disco."""
+        sid = ctx["sid"]
+        fonte = texto or ""
+        if not saidas.extrair_arquivos(fonte):
+            # resposta sem código: tenta a maior entrega (pode ser onde o código está)
+            maior = ""
+            for e in self.db.artefatos(sid, etapa="entrega"):
+                t = self.db.conteudo_artefato(e["id"]) or ""
+                if len(t) > len(maior):
+                    maior = t
+            fonte = maior
+        try:
+            gravados = saidas.salvar(sid, fonte)
+        except Exception as exc:  # nunca derruba a sessão por causa disso
+            await ctx["emit"]({"type": "aviso", "msg": f"não consegui gravar arquivos: {type(exc).__name__}"})
+            return
+        if not gravados:
+            return
+        existentes = {a["titulo"]: a for a in self.db.artefatos(sid, etapa="arquivo")}
+        for g in gravados:
+            velho = existentes.get(g["nome"])
+            if velho:
+                self.db.nova_versao(velho["id"], g["conteudo"], autor="juiz", motivo="regravado")
+            else:
+                aid = self.db.add_artifact(sid, g["nome"], g["conteudo"], autor="juiz", etapa="arquivo", tipo="arquivo")
+                # guarda o caminho no próprio artefato (via tabela de versões não cabe; usa meta do título)
+                self.db.x("UPDATE artifacts SET tipo=? WHERE id=?", (f"arquivo:{g['caminho']}", aid))
+        await ctx["emit"]({"type": "arquivos_salvos", "pasta": gravados[0]["pasta"], "arquivos": [g["nome"] for g in gravados]})
 
     # ================================================================== fase: auditoria
     async def _fase_auditoria(self, ctx: dict) -> None:
@@ -705,6 +781,7 @@ class Conselho:
                     ctx["sess"]["final"] = corpo2
                     db.add_artifact(ctx["sid"], "resposta final (revisada)", corpo2, juiz["id"], etapa="final")
                     await emit({"type": "juiz_resposta", "juiz": juiz["nome"], "final": corpo2, "meta": {**meta, **meta2}, "revisada": True})
+                    await self._publicar_arquivos(ctx, corpo2)
 
     # ================================================================== fase: consolidação
     async def _fase_consolidacao(self, ctx: dict) -> None:

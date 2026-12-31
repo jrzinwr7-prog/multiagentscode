@@ -72,7 +72,10 @@ Sem chaves de API, entra em **modo demo** — o pipeline inteiro roda com respos
 4. **Resposta auditada** — um agente separado confere a resposta contra a Constituição e manda reescrever.
 5. **Memória com freio** — o conselho aprende lições gerais, nunca o conteúdo cru das suas conversas,
    e desaprende sozinho o que não ajuda.
-6. **Ferramentas com jaula** — plugin só entra auditado, em Docker, sem rede, e nasce em quarentena.
+6. **Código vira arquivo** — pediu um jogo/página/script? O código sai do chat e é gravado em
+   `data/saidas/<sessão>/` (botões *abrir* e *baixar* no painel). Se o juiz falhar, a resposta é
+   montada com as entregas e os arquivos são gravados do mesmo jeito.
+7. **Ferramentas com jaula** — plugin só entra auditado, em Docker, sem rede, e nasce em quarentena.
 
 ---
 
@@ -94,6 +97,8 @@ ferramentas/Scout · memória · reputação · saúde · chaves de API · login
 | `GET` | `/api/sessoes` · `/api/sessoes/{sid}` | histórico · quadro completo (claims, conflitos, artefatos, fontes) |
 | `GET` | `/api/sessoes/{sid}/stream?t=<token>&desde=<seq>` | **SSE**: replay do banco + ao vivo |
 | `POST` | `/api/sessoes/{sid}/cancelar` · `/retomar` | cancelar · retomar do checkpoint |
+| `GET` | `/api/sessoes/{sid}/arquivos` · `/api/sessoes/{sid}/arquivos/{nome}[?inline=1]` | **arquivos gerados** (código da resposta gravado no disco): listar, baixar, abrir |
+| `POST` | `/api/testar` | chamada real mínima em cada provedor → mostra o erro exato |
 | `GET` | `/api/ferramentas` | status do Scout (ensaio/docker/congelado/cotas) + plugins |
 | `POST` | `/api/ferramentas/{tid}/estado` · `/api/scout/congelar` · `/api/scout/propor` | governar plugins |
 | `GET` | `/api/memoria` | provisórias, estáveis, arquivadas, revogadas |
@@ -104,7 +109,7 @@ ferramentas/Scout · memória · reputação · saúde · chaves de API · login
 **Testes** (v1 + v2):
 
 ```bash
-python -m pytest -q          # 50 testes
+python -m pytest -q          # 56 testes
 python -m superagente.mente.bench --demo   # benchmark de 10 tarefas
 ```
 
