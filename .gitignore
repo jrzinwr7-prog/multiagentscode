@@ -7,3 +7,6 @@ venv/
 .runs/
 *.log
 .DS_Store
+
+# ---- v2 (dados locais: banco, snapshots, plugins)
+data/

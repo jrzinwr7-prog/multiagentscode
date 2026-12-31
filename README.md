@@ -1,55 +1,126 @@
 # ⚡ SuperAgente — conselho de IAs gratuitas
 
 > Conecte 2, 3, 4… APIs de IA **grátis**. Elas **dividem a tarefa**, trabalham **em paralelo**,
-> **revisam umas às outras**, **debatem** e o **juiz** entrega uma resposta única — melhor do que
-> qualquer uma sozinha.
+> trocam informação entre si **sem barreiras**, **debatem**, **julgam** as contradições e o juiz
+> entrega uma resposta única — que é auditada antes de te chegar. E o conselho **lembra** entre sessões.
 
-![pipeline](https://img.shields.io/badge/planejar→pesquisar→executar→revisar→debater→julgar→verificar-5eead4?style=flat-square)
+![pipeline](https://img.shields.io/badge/plano→pesquisa→execução→correio→tribunal→debate→juiz→auditoria→memória-5eead4?style=flat-square)
 ![python](https://img.shields.io/badge/python-3.10+-3776AB?style=flat-square)
 ![licença](https://img.shields.io/badge/licen%C3%A7a-MIT-818cf8?style=flat-square)
 
+## 🚀 Começar por aqui
+
+| Você quer… | Vá para |
+|---|---|
+| **usar** (sem jargão, passo a passo) | [`docs/COMO-USAR.md`](docs/COMO-USAR.md) |
+| **entender o desenho** da v2 | [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) + [`docs/ARQUITETURA-V0.2.md`](docs/ARQUITETURA-V0.2.md) |
+| **rodar a v1** (pipeline simples) | [`run-v1.sh`](run-v1.sh) · porta 8000 |
+
+```powershell
+# Windows
+.\run.ps1            # painel em http://localhost:8100
 ```
-                         ┌──────────────────────────────┐
-   sua pergunta  ──────▶ │  1. PLANEJADOR               │  divide em frentes,
-                         │     (modelo rápido)          │  escolhe quem faz o quê
-                         └───────────────┬──────────────┘
-                                         ▼
-                         ┌──────────────────────────────┐
-                         │  2. PESQUISA (sem chave)      │  DuckDuckGo/Wikipedia
-                         │     fontes reais → dossiê    │  → dossiê com URLs
-                         └───────────────┬──────────────┘
-                                         ▼
-        ┌────────────────────────────────────────────────────────────┐
-        │  3. EXECUÇÃO PARALELA                                       │
-        │  Groq ▸ Llama 3.3   Gemini ▸ 2.5 Flash   NVIDIA ▸ DeepSeek  │
-        │  Cerebras ▸ Qwen    OpenRouter ▸ Kimi    … (até 6 de uma vez)│
-        └───────────────┬────────────────────────────────────────────┘
-                        ▼
-        ┌────────────────────────────────────────────────────────────┐
-        │  4. CRÍTICA CRUZADA — cada IA audita o trabalho das outras  │
-        │  5. DEBATE — cada IA responde às críticas e entrega a v2    │
-        └───────────────┬────────────────────────────────────────────┘
-                        ▼
-        ┌──────────────────────────────┐    ┌────────────────────────┐
-        │  6. JUIZ consolida           │───▶│  7. VERIFICADOR audita │
-        │     (resposta única + meta)  │◀───│     (se reprovar, o    │
-        └──────────────┬───────────────┘    │     juiz reescreve)    │
-                       ▼                    └────────────────────────┘
-              resposta final + consenso + discordâncias + fontes
+```bash
+# Linux / macOS / WSL
+./run.sh              # painel em http://localhost:8100
 ```
 
-📐 **Planejando a v2?**
-- [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) — o desenho da "Mente Comum": blackboard compartilhado,
-  banco de memória temporária, protocolo de conversa entre as IAs, Tribunal de fatos, mercado de
-  tarefas e o Scout que caça plugins no GitHub com auditoria.
-- [`docs/ARQUITETURA-V0.2.md`](docs/ARQUITETURA-V0.2.md) — as decisões travadas: sessão de 20 min
-  (assíncrona), uso local com acesso privado, Scout com instalação autônoma em jaula e memória
-  permanente com anti-envenenamento. Inclui as 8 telas, os contratos de dados e a ordem de
-  implementação em 14 passos.
+Na primeira vez ele pede para criar a senha do painel (fica só na sua máquina).
+Sem chaves de API, entra em **modo demo** — o pipeline inteiro roda com respostas simuladas.
 
 ---
 
-## 1. Rodar agora (30 segundos, sem nenhuma chave)
+## 🧠 O que a v2 adiciona
+
+```
+            ┌───────────────────────────────────────────────────────────────┐
+ pergunta → │  NOMOS — a Constituição (14 regras) + 10 cartuchos de papel   │
+            │  injetada na mente de TODA IA (planejador, crítico, juiz…)   │
+            └───────────────────────┬───────────────────────────────────────┘
+                                    ▼
+      ┌─────────────────────── 7 FASES, ~20 MIN, ASSÍNCRONO ───────────────────────┐
+      │ plano (1:30) → pesquisa (3:30) → execução (9:00) → debate (2:30)          │
+      │ → juiz (2:00) → auditoria (1:00) → memória      [80% = fechamento]        │
+      └───────────────┬──────────────────────────┬────────────────────────────────┘
+                      │                          │
+      ┌───────────────▼──────────┐   ┌───────────▼─────────────────────────────┐
+      │ MNEMOS (SQLite WAL)      │   │ TRIBUNAL                                │
+      │ quadro negro compartilhado│   │ acusador × defensor × juiz por conflito │
+      │ claims + fontes + becos  │   │ + reputação (Brier) de quem acertou     │
+      └───────────────┬──────────┘   └───────────┬─────────────────────────────┘
+                      │                          │
+      ┌───────────────▼──────────┐   ┌───────────▼─────────────────────────────┐
+      │ CORREIO                  │   │ SCOUT                                   │
+      │ IAs conversam entre si   │   │ caça plugin no GitHub, audita e instala │
+      │ (pedido/concessão)       │   │ dentro de jaula Docker (sem rede)       │
+      └───────────────┬──────────┘   └───────────┬─────────────────────────────┘
+                      │                          │
+      ┌───────────────▼──────────────────────────▼─────────────────────────────┐
+      │ VIGIA — memória de longo prazo                                          │
+      │ provisória → estável (3 sessões) → arquivada (30 dias)                 │
+      │ + teste A/B de regressão: se a memória piora, é revogada               │
+      └────────────────────────────────────────────────────────────────────────┘
+```
+
+**O que muda na prática em relação a um chatbot:**
+
+1. **Sem barreiras** — os agentes leem o mesmo quadro negro e podem pedir informação uns aos outros.
+2. **Contradição é tratada** — duas afirmações opostas vão para o tribunal; “os dois estão errados”
+   é um veredito legítimo e frequente.
+3. **Quem fala tem histórico** — a reputação (Brier) decide quem o juiz tende a ouvir.
+4. **Resposta auditada** — um agente separado confere a resposta contra a Constituição e manda reescrever.
+5. **Memória com freio** — o conselho aprende lições gerais, nunca o conteúdo cru das suas conversas,
+   e desaprende sozinho o que não ajuda.
+6. **Ferramentas com jaula** — plugin só entra auditado, em Docker, sem rede, e nasce em quarentena.
+
+---
+
+---
+
+### 2. A v2: telas, API e testes
+
+**8 telas:** sessões · sessão ao vivo (fases, agentes, claims, conflitos, resposta, fontes, log) ·
+ferramentas/Scout · memória · reputação · saúde · chaves de API · login.
+
+**Endpoints** (todos com `Authorization: Bearer <token>`, exceto `health/setup/login`):
+
+| método | rota | o que faz |
+|---|---|---|
+| `GET` | `/api/health` | está configurado? tem 2FA? |
+| `POST` | `/api/setup` · `/api/login` · `/api/logout` | Porteiro (senha scrypt, token 30 d, rate limit, TOTP) |
+| `GET` | `/api/estado` | modo, fila, contadores, domínios, tamanho do banco |
+| `POST` | `/api/sessoes` | convoca o conselho `{pergunta, agentes, duracao_min, dominio, pesquisa, scout, amnesia}` |
+| `GET` | `/api/sessoes` · `/api/sessoes/{sid}` | histórico · quadro completo (claims, conflitos, artefatos, fontes) |
+| `GET` | `/api/sessoes/{sid}/stream?t=<token>&desde=<seq>` | **SSE**: replay do banco + ao vivo |
+| `POST` | `/api/sessoes/{sid}/cancelar` · `/retomar` | cancelar · retomar do checkpoint |
+| `GET` | `/api/ferramentas` | status do Scout (ensaio/docker/congelado/cotas) + plugins |
+| `POST` | `/api/ferramentas/{tid}/estado` · `/api/scout/congelar` · `/api/scout/propor` | governar plugins |
+| `GET` | `/api/memoria` | provisórias, estáveis, arquivadas, revogadas |
+| `POST` | `/api/memoria/{mid}/estado` · `/api/memoria/manutencao` · `/api/memoria/regressao` | curadoria + teste A/B |
+| `GET` | `/api/reputacao` · `/api/saude` · `/api/providers` | quem acerta · diagnóstico + benchmark · chaves por provedor |
+| `POST` | `/api/chaves` · `/api/saude/probe` · `/api/panico` | salvar chaves · testar conexões · derrubar todos os logins |
+
+**Testes** (v1 + v2):
+
+```bash
+python -m pytest -q          # 49 testes
+python -m superagente.mente.bench --demo   # benchmark de 10 tarefas
+```
+
+Os testes da v2 cobrem: banco (dedupe de claims/memória, artefatos versionados, eventos
+append-only), Constituição/cartuchos, parser de envelope (inclusive o caso “markdown + bloco meta”),
+orçamento (80% = fechamento), tribunal (detecção e fechamento), triagem do Scout,
+sessão completa em modo demo, modo amnésia, promoção de memória em 3 sessões,
+fila sem execução dupla e a API HTTP ponta a ponta com SSE.
+
+---
+
+## 📦 Apêndice — a v1 (mantida em paralelo)
+
+> Do que vem abaixo em diante, o texto descreve a **v1** (pipeline simples, 7 passos, sem memória
+> e sem tribunal). Ela continua funcionando: `./run-v1.sh` na porta 8000.
+
+### Rodar a v1 agora (30 segundos, sem nenhuma chave)
 
 ```bash
 pip install -r requirements.txt
@@ -60,7 +131,7 @@ Abra <http://localhost:8000>. Sem chaves configuradas, o app entra em **modo dem
 (agentes simulados, streaming de verdade, pipeline completo) — só para você ver o fluxo funcionando.
 Tudo o que aparece é gerado localmente; nada de rede.
 
-## 2. Ligar as IAs de verdade
+### 2. Ligar as IAs de verdade
 
 Clique em **⚙︎ APIs** dentro do app, cole a chave e clique em *salvar + testar*. Ou use o `.env`:
 
@@ -101,7 +172,7 @@ O cliente reveza entre elas automaticamente (rotação com cooldown por modelo q
 
 ---
 
-## 3. A interface
+### 3. A interface
 
 | Área | O que faz |
 |---|---|
@@ -124,7 +195,7 @@ O cliente reveza entre elas automaticamente (rotação com cooldown por modelo q
 
 ---
 
-## 4. CLI (mesmo motor, sem navegador)
+### 4. CLI (mesmo motor, sem navegador)
 
 ```bash
 python -m superagente.cli "Como validar minha ideia de SaaS em 2 semanas?"
@@ -135,7 +206,7 @@ python -m superagente.cli --servidor        # sobe a interface web
 
 ---
 
-## 5. Arquitetura
+### 5. Arquitetura
 
 ```
 superagente/
@@ -185,7 +256,7 @@ Pronto: aparece no app, entra no elenco automático se a chave existir, a sonda 
 
 ---
 
-## 6. API HTTP
+### 6. API HTTP
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -213,7 +284,7 @@ Eventos: `run_start`, `phase`, `plan`, `research_*`, `dossier`, `agent_start`, `
 
 ---
 
-## 7. Testes
+### 7. Testes
 
 ```bash
 pip install pytest pytest-asyncio
@@ -226,7 +297,7 @@ servidor falso que imita a API da OpenAI (caminho HTTP real).
 
 ---
 
-## 8. Custos e segurança
+### 8. Custos e segurança
 
 - **Custo:** R$ 0,00. Todos os provedores do catálogo têm camada gratuita. O app não faz
   fallback silencioso para serviços pagos.
@@ -239,7 +310,7 @@ servidor falso que imita a API da OpenAI (caminho HTTP real).
 
 ---
 
-## 9. Onde isso pode crescer
+### 9. Onde isso pode crescer
 
 - [ ] Ferramentas reais para os agentes (executar código em sandbox, ler arquivos, chamar APIs)
 - [ ] Memória de longo prazo entre conselhos (SQLite + embeddings locais)
@@ -252,7 +323,7 @@ PRs são bem-vindos — a arquitetura foi feita para isso.
 
 ---
 
-## 10. Problemas comuns
+### 10. Problemas comuns
 
 | Sintoma | Causa provável | Solução |
 |---|---|---|

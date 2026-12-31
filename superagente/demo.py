@@ -340,7 +340,17 @@ class DemoClient:
                     question = m.get("content", "")[:400]
                     break
 
-        if kind == "plan":
+        v2 = None
+        try:  # respostas no formato da v2 (conselho com claims/conflitos/memória)
+            from .mente.demo_v2 import gerar as _gerar_v2
+
+            v2 = _gerar_v2(kind, agent.name, agent.persona, hint)
+        except Exception:
+            v2 = None
+
+        if v2 is not None:
+            text = v2
+        elif kind == "plan":
             text = _demo_plan(hint)
         elif kind == "review":
             text = _demo_review(agent, hint)

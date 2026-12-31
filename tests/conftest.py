@@ -55,3 +55,11 @@ def settings():
         concurrency=4,
         default_agents=2,
     )
+
+
+# ---------------------------------------------------------------- v2
+# Dados da v2 (banco, snapshots, plugins) em pasta temporária: nada cai no repo.
+import tempfile as _tempfile  # noqa: E402
+
+os.environ.setdefault("SA_DATA_DIR", _tempfile.mkdtemp(prefix="sa2test-"))
+os.environ.setdefault("SA_DEMO", "on")

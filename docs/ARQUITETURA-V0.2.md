@@ -1,3 +1,8 @@
+> **Status (31/12/2025): implementado.** Este documento virou código em `superagente/mente/`
+> (14 módulos) + `superagente/web2/` (interface) + `run.ps1`/`run.sh`. Guia de uso:
+> [`COMO-USAR.md`](COMO-USAR.md). Onde o código se afastou do desenho, o comentário do módulo
+> explica o porquê. Testes: `python -m pytest` (49).
+
 # SuperAgente v0.2 — Decisões travadas
 ### O que muda quando o conselho roda 20 minutos, na sua máquina, com memória e Scout autônomo
 

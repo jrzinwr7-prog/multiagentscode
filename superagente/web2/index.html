@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>SuperAgente 2 — Mente Comum</title>
+<link rel="stylesheet" href="/static2/style.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='13' fill='%235eead4'/%3E%3Ccircle cx='32' cy='9' r='6' fill='%23818cf8'/%3E%3Ccircle cx='53' cy='43' r='6' fill='%23f472b6'/%3E%3Ccircle cx='11' cy='43' r='6' fill='%23a3e635'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="mesh" aria-hidden="true"></div>
+
+<!-- ============================================================ LOGIN -->
+<section id="telaLogin" class="tela-login">
+  <div class="login-card">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="core"></span>
+      </div>
+      <div>
+        <h1>SUPER<span>AGENTE</span></h1>
+        <p class="tag">mente comum · v2</p>
+      </div>
+    </div>
+
+    <div id="setupBox" hidden>
+      <p class="login-sub">
+        Primeira vez aqui. Crie a senha deste painel. Ela fica só na sua máquina
+        (hash scrypt em <code>data/auth.json</code>) — não existe conta, não existe servidor.
+      </p>
+      <label class="campo">senha
+        <input type="password" id="setupSenha" placeholder="mínimo 6 caracteres" autocomplete="new-password" />
+      </label>
+      <label class="campo">repita a senha
+        <input type="password" id="setupSenha2" autocomplete="new-password" />
+      </label>
+      <label class="check"><input type="checkbox" id="setupTotp" /> ativar 2FA (TOTP)</label>
+      <button class="btn primario" id="btnSetup">criar senha e entrar</button>
+      <p class="aviso-mini">Depois de entrar: <b>⚙ APIs</b> para colar as chaves grátis.</p>
+    </div>
+
+    <div id="loginBox" hidden>
+      <p class="login-sub">Entre para convocar o conselho.</p>
+      <label class="campo">senha
+        <input type="password" id="loginSenha" autocomplete="current-password" />
+      </label>
+      <label class="campo" id="loginTotpBox" hidden>código 2FA
+        <input type="text" id="loginTotp" inputmode="numeric" maxlength="6" placeholder="000000" />
+      </label>
+      <button class="btn primario" id="btnLogin">entrar</button>
+      <p class="erro" id="loginErro" hidden></p>
+    </div>
+  </div>
+  <p class="rodape-login">
+    Roda na sua máquina. Escute em <code>127.0.0.1</code> ou no IP privado do Tailscale —
+    nunca abra porta no roteador.
+  </p>
+</section>
+
+<!-- ============================================================ APP -->
+<div id="app" class="shell" hidden>
+  <aside class="rail">
+    <div class="brand mini">
+      <div class="logo" aria-hidden="true"><span class="core"></span></div>
+      <div><h1>SUPER<span>AGENTE</span></h1><p class="tag">v2</p></div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item ativo" data-view="sessoes">◈ Sessões</button>
+      <button class="nav-item" data-view="ferramentas">⚒ Ferramentas</button>
+      <button class="nav-item" data-view="memoria">◉ Memória</button>
+      <button class="nav-item" data-view="reputacao">◎ Reputação</button>
+      <button class="nav-item" data-view="saude">✚ Saúde</button>
+    </nav>
+
+    <div class="rail-status">
+      <div class="modo" id="modoBadge"><span class="dot"></span><span id="modoTexto">…</span></div>
+      <div class="rail-linha" id="filaInfo">fila vazia</div>
+      <div class="rail-linha" id="dbInfo"></div>
+    </div>
+
+    <div class="rail-acoes">
+      <button class="btn ghost" id="btnApis">⚙ APIs</button>
+      <button class="btn ghost" id="btnSair">sair</button>
+    </div>
+  </aside>
+
+  <main class="palco">
+    <!-- ------------------------------------------------ SESSÕES -->
+    <section class="view" data-view="sessoes">
+      <header class="view-head">
+        <h2>Convocar o conselho</h2>
+        <p class="sub">Uma pergunta. Várias IAs. Uma resposta que vale — com memória entre sessões.</p>
+      </header>
+
+      <div class="card form-novo">
+        <textarea id="pergunta" rows="4" placeholder="Ex.: Preciso lançar um app de controle financeiro para pequenos comerciantes em 90 dias com R$ 5 mil. Como estruturar produto, preço e aquisição?"></textarea>
+
+        <div class="grid-controles">
+          <label class="campo">agentes
+            <div class="pills" id="pillsAgentes"></div>
+          </label>
+          <label class="campo">duração
+            <div class="pills" id="pillsDuracao">
+              <button class="pill" data-v="5">5 min</button>
+              <button class="pill on" data-v="20">20 min</button>
+              <button class="pill" data-v="40">40 min</button>
+            </div>
+          </label>
+          <label class="campo">domínio
+            <select id="selDominio"><option value="">automático</option></select>
+          </label>
+        </div>
+
+        <div class="toggles">
+          <label class="check"><input type="checkbox" id="optPesquisa" checked /> pesquisa web</label>
+          <label class="check"><input type="checkbox" id="optScout" checked /> Scout (plugins)</label>
+          <label class="check"><input type="checkbox" id="optAmnesia" /> modo amnésia <span class="dim">(não lê nem grava memória)</span></label>
+        </div>
+
+        <div class="form-acoes">
+          <button class="btn primario grande" id="btnConvocar">✦ Convocar conselho</button>
+          <span class="dim" id="dicaNova">pode fechar a aba: a sessão continua rodando</span>
+        </div>
+      </div>
+
+      <div class="view-head menor"><h3>Histórico</h3></div>
+      <div id="listaSessoes" class="lista-sessoes"></div>
+    </section>
+
+    <!-- ------------------------------------------------ SESSÃO AO VIVO -->
+    <section class="view" data-view="sessao" hidden>
+      <header class="sessao-head">
+        <div>
+          <div class="crumb"><button class="link" id="btnVoltar">◀ sessões</button></div>
+          <h2 id="sessaoPergunta"></h2>
+          <div class="badges" id="sessaoBadges"></div>
+        </div>
+        <div class="sessao-acoes">
+          <button class="btn ghost" id="btnCancelar">cancelar</button>
+          <button class="btn ghost" id="btnRetomar" hidden>retomar</button>
+          <button class="btn ghost" id="btnBaixar">baixar .md</button>
+        </div>
+      </header>
+
+      <div class="barra-orcamento">
+        <div class="bo-txt" id="orcTxt">—</div>
+        <div class="bo-track"><div class="bo-fill" id="orcFill"></div></div>
+        <div class="bo-tempo" id="orcTempo">0:00</div>
+      </div>
+
+      <div class="fases" id="fases"></div>
+
+      <div class="duas-colunas">
+        <div class="col-esq">
+          <div class="card" id="cardPlano" hidden>
+            <div class="card-head">plano do conselho <span class="dim" id="planoPor"></span></div>
+            <p id="planoEstrategia"></p>
+            <div class="tasks" id="listaTasks"></div>
+            <div class="crit" id="listaCriterios"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">agentes ao vivo <span class="dim" id="agentesContagem"></span></div>
+            <div id="agentesCards" class="agentes"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">quadro de claims <span class="dim" id="claimsContagem"></span></div>
+            <div class="tabs-mini" id="tabsClaims">
+              <button class="pill on" data-f="todas">todas</button>
+              <button class="pill" data-f="confirmada">confirmadas</button>
+              <button class="pill" data-f="proposta">propostas</button>
+              <button class="pill" data-f="refutada">refutadas</button>
+              <button class="pill" data-f="contradita">contraditas</button>
+            </div>
+            <div id="listaClaims" class="claims"></div>
+          </div>
+
+          <div class="card" id="cardConflitos" hidden>
+            <div class="card-head">tribunal & conflitos</div>
+            <div id="listaConflitos"></div>
+          </div>
+
+          <div class="card" id="cardBecos" hidden>
+            <div class="card-head">becos sem saída <span class="dim">ninguém repete</span></div>
+            <div id="listaBecos" class="becos"></div>
+          </div>
+        </div>
+
+        <div class="col-dir">
+          <div class="card destaque" id="cardFinal" hidden>
+            <div class="card-head">✧ resposta final <span class="dim" id="finalJuiz"></span></div>
+            <div class="conf" id="confBar"></div>
+            <div class="markdown" id="finalCorpo"></div>
+            <div class="meta-grid" id="metaGrid"></div>
+          </div>
+
+          <div class="card" id="cardAuditoria" hidden>
+            <div class="card-head">auditoria</div>
+            <div id="auditoriaCorpo"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">entregas do conselho <span class="dim" id="artefatosContagem"></span></div>
+            <div id="listaArtefatos" class="artefatos"></div>
+          </div>
+
+          <div class="card" id="cardFontes" hidden>
+            <div class="card-head">fontes</div>
+            <div id="listaFontes" class="fontes"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">log do conselho</div>
+            <div id="logConselho" class="log"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------ FERRAMENTAS -->
+    <section class="view" data-view="ferramentas" hidden>
+      <header class="view-head">
+        <h2>Ferramentas & Scout</h2>
+        <p class="sub">O Scout caça plugins no GitHub, audita e só instala dentro da jaula (Docker, sem rede, sem suas chaves).</p>
+      </header>
+      <div class="card">
+        <div class="card-head">estado do Scout</div>
+        <div id="scoutEstado" class="scout-estado"></div>
+        <div class="scout-acoes">
+          <button class="btn perigo" id="btnCongelar">⛔ CONGELAR Scout</button>
+          <div class="busca-inline">
+            <input id="scoutCapacidade" placeholder="capacidade que falta (ex: parse_xml, extrai_pdf)" />
+            <button class="btn" id="btnScoutPropor">propor ferramenta</button>
+          </div>
+        </div>
+      </div>
+      <div id="listaTools" class="lista-tools"></div>
+    </section>
+
+    <!-- ------------------------------------------------ MEMÓRIA -->
+    <section class="view" data-view="memoria" hidden>
+      <header class="view-head">
+        <h2>Memória do conselho</h2>
+        <p class="sub">Lição nova nasce <b>provisória</b>. Só vira <b>estável</b> sobrevivendo a sessões sem contradição — e é revogada se piorar o resultado.</p>
+      </header>
+      <div class="card">
+        <div class="mem-acoes">
+          <button class="btn ghost" id="btnManutencao">rodar manutenção</button>
+          <button class="btn ghost" id="btnRegressao">testar regressão (memória ajuda?)</button>
+          <span class="dim" id="memResumo"></span>
+        </div>
+        <div class="tabs-mini" id="tabsMemoria">
+          <button class="pill on" data-f="provisorias">provisórias</button>
+          <button class="pill" data-f="estaveis">estáveis</button>
+          <button class="pill" data-f="arquivadas">arquivadas</button>
+          <button class="pill" data-f="revogadas">revogadas</button>
+        </div>
+        <div id="listaMemoria" class="memorias"></div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------ REPUTAÇÃO -->
+    <section class="view" data-view="reputacao" hidden>
+      <header class="view-head">
+        <h2>Reputação</h2>
+        <p class="sub">Quem acerta <b>no seu tipo de problema</b>. Brier menor é melhor; 0.5 é o neutro de quem ainda não jogou.</p>
+      </header>
+      <div class="card"><div id="tabelaReputacao"></div></div>
+    </section>
+
+    <!-- ------------------------------------------------ SAÚDE -->
+    <section class="view" data-view="saude" hidden>
+      <header class="view-head">
+        <h2>Saúde do sistema</h2>
+        <p class="sub">Chaves, conexão, disco, fila e benchmark.</p>
+      </header>
+      <div class="grid-saude">
+        <div class="card"><div class="card-head">ambiente</div><div id="saudeAmbiente"></div></div>
+        <div class="card"><div class="card-head">benchmark</div><div id="saudeBench"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head">chaves de API <span class="dim">cole várias separadas por vírgula</span></div>
+        <button class="btn ghost" id="btnProbe">testar conexões</button>
+        <div id="listaProviders" class="providers"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="/static2/app.js"></script>
+</body>
+</html>
