@@ -1,0 +1,47 @@
+============================================================
+  SUPERAGENTE 2 — instalar em 3 passos (Windows)
+============================================================
+
+1) INSTALE O PYTHON (uma vez só)
+   https://python.org/downloads
+   IMPORTANTE: no instalador, MARQUE a caixinha
+   "Add python.exe to PATH".
+
+2) DESCOMPACTE ESTE ZIP
+   Sugestão: C:\SuperAgente
+   (evite a pasta Downloads e caminhos com acento)
+
+3) LIGUE O PAINEL
+   Clique com o botão direito no arquivo  run.ps1
+   -> "Executar com PowerShell"
+
+   Se aparecer erro de política de script, abra o
+   PowerShell na pasta e cole estas duas linhas:
+
+     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+     .\run.ps1
+
+   O terminal vai mostrar:  http://localhost:8100
+   Abra esse endereço no navegador.
+
+PRIMEIRA VEZ NO NAVEGADOR
+   - crie a senha do painel (fica só na sua máquina)
+   - clique em "⚙ APIs" e cole 2 chaves grátis
+   - volte em "◈ Sessões", escreva sua pergunta e
+     clique em "✦ Convocar conselho"
+
+SEM CHAVES NÃO TEM PROBLEMA
+   O sistema abre em MODO DEMO: tudo funciona, mas as
+   respostas são simuladas (só para você ver as telas).
+
+PARA PARAR
+   Ctrl+C no terminal, ou feche a janela.
+
+GUIA COMPLETO (linguagem leiga)
+   docs\COMO-USAR.md
+
+NÃO PRECISA DE: cadastro, cartão de crédito, nuvem,
+Docker (Docker é opcional — só para instalar plugins),
+nem abrir porta no roteador.
+
+============================================================
