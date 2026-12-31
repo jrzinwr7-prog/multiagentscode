@@ -124,9 +124,13 @@ class Conselho:
                         ckpt["consolidacao"] = "done"
                     break
 
+            s = self.db.get_sessao(sid) or {}
+            estado = "concluida" if s.get("final") else "falhou"
+            if (s.get("meta_json") or {}).get("sem_provedor"):
+                estado, ckpt = "falhou_por_provedor", {}  # vazio: "retomar" refaz tudo
             self.db.set_sessao(
                 sid,
-                estado="concluida" if (self.db.get_sessao(sid) or {}).get("final") else "falhou",
+                estado=estado,
                 encerrado_em=time.time(),
                 consumo=ctl.c.dict(),
                 checkpoint=ckpt,
@@ -176,7 +180,7 @@ class Conselho:
     ) -> tuple[Envelope | None, str, float]:
         ctl: Controle = ctx["ctl"]
         emit = ctx["emit"]
-        if not ctl.pode_chamar(fase or ctx.get("fase", "")):
+        if fase != "juiz" and not ctl.pode_chamar(fase or ctx.get("fase", "")):  # o juiz nunca é pulado
             return None, "", 0.0
 
         system = nomos.montar_system(papel, ctx["dominio"], ctx["licoes"])
@@ -206,7 +210,8 @@ class Conselho:
                 timeout=ctl.timeout_chamada(),
             )
         except Exception as exc:  # noqa: BLE001
-            await emit({"type": "aviso", "msg": f"{agente['nome']} falhou em {papel}: {exc}"})
+            _falha(ctx, agente, fase or papel, f"{type(exc).__name__}: {exc}")
+            await emit({"type": "aviso", "msg": f"{agente['nome']} não respondeu em {papel}"})
             return None, "", 0.0
 
         if buf:
@@ -215,9 +220,11 @@ class Conselho:
         ctx["sess"]["consumo"] = ctl.c.dict()
 
         if not res.ok:
-            await emit({"type": "aviso", "msg": f"{agente['nome']} ({papel}): {res.error[:160]}"})
+            _falha(ctx, agente, fase or papel, res.error)
+            await emit({"type": "aviso", "msg": f"{agente['nome']} ({papel}): {_redigir(res.error)[:160]}"})
             return None, res.text, res.elapsed
 
+        ctx["ok_chamadas"] = ctx.get("ok_chamadas", 0) + bool(res.text.strip())
         env = parse(res.text)
         if env.erro:
             await emit({"type": "envelope_invalido", "fase": fase, "agente": agente["id"], "motivo": env.erro})
@@ -641,8 +648,12 @@ class Conselho:
         if not corpo.strip():
             # o juiz não respondeu: não deixa o usuário na mão
             motivo = (env.erro if env and env.erro else "").strip() or "o provedor não devolveu texto"
+            falhas = ctx.get("falhas", [])
+            if falhas:
+                motivo = falhas[-1]["motivo"]
             corpo = self._final_de_emergencia(ctx, motivo)
-            meta = {**meta, "fallback": True, "motivo_fallback": motivo}
+            meta = {**meta, "fallback": True, "motivo_fallback": motivo, "diagnostico": falhas,
+                    "sem_provedor": not ctx.get("ok_chamadas")}
             await emit({"type": "juiz_falhou", "motivo": motivo})
             await emit({"type": "aviso", "msg": f"juiz não respondeu ({motivo}) — montei a resposta com as entregas"})
         db.set_sessao(ctx["sid"], final=corpo, meta_json={**(ctx["sess"].get("meta_json") or {}), **meta, "juiz": juiz["nome"]})
@@ -726,6 +737,9 @@ class Conselho:
         db, ctl, emit = self.db, ctx["ctl"], ctx["emit"]
         sess = db.get_sessao(ctx["sid"]) or {}
         final = sess.get("final") or ""
+        if (sess.get("meta_json") or {}).get("fallback"):
+            await emit({"type": "auditoria_pulada", "motivo": "resposta de emergência: não há o que auditar"})
+            return
         if not final or not ctl.pode_chamar("auditoria"):
             return
         juiz_id = (sess.get("meta_json") or {}).get("juiz")
@@ -844,6 +858,18 @@ class Conselho:
 
 
 # ---------------------------------------------------------------------- helpers
+def _redigir(texto: str) -> str:
+    """Remove chaves e tokens antes de guardar ou mostrar um erro."""
+    return re.sub(r"(gsk_|sk-|csk-|AIza|ghp_|github_pat_|Bearer\s+|[?&](?:key|t)=)[\w\-.]+", r"\1…", str(texto or ""))
+
+
+def _falha(ctx: dict, agente: dict, fase: str, motivo: str) -> None:
+    ctx.setdefault("falhas", []).append(
+        {"provedor": agente["provedor"], "modelo": agente["modelo"], "fase": fase,
+         "motivo": _redigir(motivo)[:300] or "resposta vazia"}
+    )
+
+
 def _spec(agente: dict) -> AgentSpec:
     return AgentSpec(
         id=agente["id"],

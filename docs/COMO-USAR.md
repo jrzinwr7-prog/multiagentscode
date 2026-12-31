@@ -119,6 +119,37 @@ O aviso aparece no log.
 
 ---
 
+## 4b. Quando pedir código ou arquivo (novidade da v3)
+
+Peça normalmente, em português: *"crie um jogo html bonito em 2d"*, *"faça uma página de
+receitas"*, *"escreva um script que renomeia fotos"*.
+
+O conselho grava o resultado na sua máquina, em `data\saidas\<sessão>\`, e o painel mostra:
+
+- **ver aqui** — o jogo/página abre **dentro do painel**, num quadro; dá para jogar ali mesmo;
+- **abrir** — abre em aba nova do navegador, como página de verdade;
+- **baixar** — salva o arquivo no computador (com o nome certo);
+- embaixo do cartão, o **caminho exato da pasta** — é só copiar e colar no Explorador de Arquivos.
+
+Se a sessão terminar **sem arquivo**, o painel diz o motivo — não fica em branco.
+
+### Quando uma IA falha
+
+A tela mostra o quadro **"os provedores não responderam"** com:
+
+- **quem** falhou (provedor + modelo), **em que etapa** e **o motivo** (ex.: chave inválida, 429,
+  tempo esgotado);
+- **Testar de verdade** — chama aquele provedor agora e mostra o erro real, sem enfeite;
+- **Salvar diagnóstico** — baixa um `.md` com tudo, já sem nenhuma chave sua dentro;
+- **Retomar** — refaz a sessão desde o começo (o antigo resultado é descartado de propósito,
+  porque veio de um provedor que falhou).
+
+O parecer da auditoria interna **nunca** é entregue no lugar da resposta: quando o juiz não
+consegue fechar, você recebe o resumo do conselho com o aviso do que faltou, e o parecer fica
+recolhido num botão.
+
+---
+
 ## 5. As telas
 
 - **◈ Sessões** — convocar e ver o histórico.

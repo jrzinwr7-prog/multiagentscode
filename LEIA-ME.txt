@@ -39,6 +39,16 @@ ONDE FICAM OS ARQUIVOS QUE ELE CRIA
    e aparece no painel em "⬇ arquivos gerados"
    (botões abrir e baixar).
 
+NOVO NA VERSÃO 3
+   - o que ele cria aparece no painel com PREVIA
+     (dá para jogar o jogo ali mesmo), botoes
+     "abrir" e "baixar", e a pasta exata no PC
+   - se uma IA falhar, a tela diz QUAL falhou,
+     EM QUE ETAPA e POR QUE, com os botoes
+     "Testar de verdade" e "Salvar diagnostico"
+   - a resposta do conselho NUNCA mais vem
+     vazia nem trocada pelo texto da auditoria
+
 SEM CHAVES NÃO TEM PROBLEMA
    O sistema abre em MODO DEMO: tudo funciona, mas as
    respostas são simuladas (só para você ver as telas).

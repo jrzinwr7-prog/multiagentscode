@@ -15,6 +15,8 @@
 | **usar** (sem jargão, passo a passo) | [`docs/COMO-USAR.md`](docs/COMO-USAR.md) |
 | **entender o desenho** da v2 | [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) + [`docs/ARQUITETURA-V0.2.md`](docs/ARQUITETURA-V0.2.md) |
 | **rodar a v1** (pipeline simples) | [`run-v1.sh`](run-v1.sh) · porta 8000 |
+| **ver o que mudou na v3.0.0** | [`CHANGELOG-v3.md`](CHANGELOG-v3.md) |
+| **saber o que ainda está pendente** | [`RELATORIO-BUGS.md`](RELATORIO-BUGS.md) |
 
 ```powershell
 # Windows
@@ -28,6 +30,22 @@
 O painel abre **sem senha** (login é opcional: `run.ps1 -Senha` / `./run.sh --senha`),
 escutando em `127.0.0.1` — visível só para esta máquina.
 Sem chaves de API, entra em **modo demo** — o pipeline inteiro roda com respostas simuladas.
+
+---
+
+## 🆕 O que a v3.0.0 resolve
+
+- **Acabou a "resposta vazia".** Se todos os provedores falharem, a tela mostra **quem falhou,
+  em que fase e por quê**, com botões *Testar de verdade*, *Salvar diagnóstico* e *Retomar*.
+  O parecer da auditoria **nunca** é entregue como resposta final — ele fica recolhido.
+- **O que você pede vira arquivo.** Pediu jogo/página/script? O painel mostra o arquivo com
+  **prévia embutida** (dá para jogar ali mesmo), *abrir*, *baixar* e a pasta exata no seu disco
+  (`data\saidas\<sessão>\`).
+- **O juiz não é mais pulado** por orçamento estourado: o corte vale para o debate, a
+  consolidação final sempre acontece.
+- **Visual novo**: preto neutro, fonte Geist embarcada (funciona offline), resposta e arquivos
+  antes dos bastidores, celular em coluna única.
+- **Rede de segurança**: 60 testes automatizados (`python -m pytest`).
 
 ---
 

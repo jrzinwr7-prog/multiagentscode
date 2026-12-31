@@ -38,7 +38,7 @@ from .vigia import Vigia
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web2"
 
-app = FastAPI(title="SuperAgente 2", version="2.1.0", docs_url="/api/docs")
+app = FastAPI(title="SuperAgente 2", version="3.0.0", docs_url="/api/docs")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -327,6 +327,16 @@ async def criar(payload: SessaoPayload, _: str = Depends(exigir_login)) -> dict[
     return {"ok": True, "sid": sess["id"], "demo": demo, "dominio": dominio, "agentes": [a.public() for a in agentes]}
 
 
+def _com_urls(sid: str, lista: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Anexa os endereços de cada arquivo: baixar, ver embutido, prévia."""
+    for a in lista:
+        nome = a["nome"]
+        a["url"] = f"/api/sessoes/{sid}/arquivos/{nome}"
+        a["url_inline"] = f"/preview/{sid}/{nome}"
+        a["preview"] = nome.lower().endswith((".html", ".htm", ".svg"))
+    return lista
+
+
 @app.get("/api/sessoes/{sid}")
 async def detalhe(sid: str, _: str = Depends(exigir_login)) -> dict[str, Any]:
     s = servicos()
@@ -347,7 +357,7 @@ async def detalhe(sid: str, _: str = Depends(exigir_login)) -> dict[str, Any]:
         "messages": d.messages(sid),
         "becos": d.becos(sid),
         "eventos_total": d.ultimo_seq(sid),
-        "arquivos": saidas.arquivos_no_disco(sid),
+        "arquivos": _com_urls(sid, saidas.arquivos_no_disco(sid)),
         "pasta_saidas": str(saidas.pasta_da_sessao(sid)),
     }
 
@@ -357,10 +367,7 @@ async def arquivos(sid: str, _: str = Depends(exigir_login)) -> dict[str, Any]:
     s = servicos()
     if not s["db"].get_sessao(sid):
         raise HTTPException(404, "sessão não encontrada")
-    lista = saidas.arquivos_no_disco(sid)
-    for a in lista:
-        a["url"] = f"/api/sessoes/{sid}/arquivos/{a['nome']}"
-        a["url_inline"] = f"/api/sessoes/{sid}/arquivos/{a['nome']}?inline=1"
+    lista = _com_urls(sid, saidas.arquivos_no_disco(sid))
     return {"pasta": str(saidas.pasta_da_sessao(sid)), "arquivos": lista}
 
 
@@ -377,6 +384,23 @@ async def baixar(sid: str, nome: str, inline: int = 0, _: str = Depends(exigir_l
         tipo += "; charset=utf-8"
     disp = f'inline; filename="{caminho.name}"' if inline else f'attachment; filename="{caminho.name}"'
     return FileResponse(caminho, media_type=tipo, headers={"Content-Disposition": disp})
+
+
+@app.get("/preview/{sid}/{nome}")
+async def preview(sid: str, nome: str, _: str = Depends(exigir_login)) -> Response:
+    """Prévia embutida: serve o arquivo gerado como página, sem forçar download."""
+    caminho = saidas.abrir(sid, nome)
+    if caminho is None:
+        raise HTTPException(404, "arquivo não encontrado")
+    if caminho.suffix.lower() in (".html", ".htm"):
+        corpo = caminho.read_text(encoding="utf-8", errors="replace")
+        return Response(
+            content=corpo,
+            media_type="text/html; charset=utf-8",
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
+    tipo = (mimetypes.guess_type(caminho.name)[0] or "text/plain") + "; charset=utf-8"
+    return Response(content=caminho.read_bytes(), media_type=tipo, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/sessoes/{sid}/stream")
@@ -401,7 +425,7 @@ async def stream(sid: str, request: Request, desde: int = 0) -> StreamingRespons
             for ev in t.eventos(sid, desde):
                 yield f"data: {json.dumps(_normal(ev), ensure_ascii=False, default=str)}\n\n"
             sess = s["db"].get_sessao(sid) or {}
-            if sess.get("estado") in ("concluida", "falhou", "abortada"):
+            if sess.get("estado") in ("concluida", "falhou", "abortada", "falhou_por_provedor"):
                 yield f"data: {json.dumps({'type': 'fim'})}\n\n"
                 return
             while True:
@@ -412,7 +436,7 @@ async def stream(sid: str, request: Request, desde: int = 0) -> StreamingRespons
                     yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
                     if ev.get("type") in ("sessao_concluida", "sessao_abortada", "erro"):
                         sess = s["db"].get_sessao(sid) or {}
-                        if sess.get("estado") in ("concluida", "falhou", "abortada"):
+                        if sess.get("estado") in ("concluida", "falhou", "abortada", "falhou_por_provedor"):
                             yield f"data: {json.dumps({'type': 'fim'})}\n\n"
                             break
                 except asyncio.TimeoutError:

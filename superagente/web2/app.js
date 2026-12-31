@@ -45,6 +45,7 @@ const S = {
   det: null,
   es: null,
   live: {},
+  ultimoSeq: 0,
   logEventos: [],
   filtroClaims: "todas",
   tabMemoria: "provisorias",
@@ -333,7 +334,7 @@ async function atualizarDetalhe(inicial = false) {
     d.sessao.demo ? `<span class="badge demo">demo</span>` : "",
     `<span class="badge">${d.agentes.length} agentes</span>`,
   ].join("");
-  $("#btnRetomar").hidden = !["interrompida", "falhou"].includes(d.sessao.estado);
+  $("#btnRetomar").hidden = !["interrompida", "falhou", "falhou_por_provedor"].includes(d.sessao.estado);
   renderOrcamento();
   renderFases();
   renderPlano();
@@ -505,21 +506,40 @@ function renderArquivos() {
   $("#arquivosInfo").textContent = `${lista.length} arquivo(s) no seu disco`;
   $("#listaArquivos").innerHTML = lista
     .map((a) => {
-      const ext = (a.nome.split(".").pop() || "").toLowerCase();
-      const ico = { html: "🌐", css: "🎨", js: "⚙", py: "🐍", json: "🗂", md: "📄", svg: "🖼" }[ext] || "📄";
       const base = `/api/sessoes/${S.sid}/arquivos/${encodeURIComponent(a.nome)}`;
+      const ver = a.url_inline || `/preview/${S.sid}/${encodeURIComponent(a.nome)}`;
       return `<div class="arquivo">
         <div>
-          <div class="nome">${ico} ${esc(a.nome)}</div>
+          <div class="nome">${esc(a.nome)}</div>
           <div class="tam">${(a.bytes / 1024).toFixed(1)} KB</div>
         </div>
         <div class="btns">
-          <button class="btn" data-abrir="${esc(base)}">abrir</button>
+          ${a.preview ? `<button class="btn" data-ver="${esc(ver)}">ver aqui</button>` : ""}
+          <button class="btn" data-abrir="${esc(ver)}">abrir</button>
           <a class="btn ghost" href="${esc(base)}" download="${esc(a.nome)}">baixar</a>
         </div>
       </div>`;
     })
     .join("");
+  const primeiro = lista.find((a) => a.preview);
+  $("#previaEmbed")?.remove();
+  if (primeiro) {
+    const wrap = document.createElement("div");
+    wrap.id = "previaEmbed";
+    wrap.className = "previa";
+    wrap.innerHTML = `<div class="previa-topo"><span>prévia — ${esc(primeiro.nome)}</span>
+      <button class="btn ghost" id="btnFecharPrevia">fechar</button></div>
+      <iframe sandbox="allow-scripts allow-pointer-lock" title="prévia do arquivo gerado"
+              src="/preview/${S.sid}/${encodeURIComponent(primeiro.nome)}"></iframe>`;
+    $("#listaArquivos").after(wrap);
+    $("#btnFecharPrevia").onclick = () => wrap.remove();
+  }
+  $$("#listaArquivos [data-ver]").forEach((b) => {
+    b.onclick = () => {
+      const w = $("#previaEmbed");
+      if (w) w.querySelector("iframe").src = b.dataset.ver;
+    };
+  });
   $$("#listaArquivos [data-abrir]").forEach((b) => {
     b.onclick = () => window.open(b.dataset.abrir + "?inline=1", "_blank");
   });
@@ -555,8 +575,20 @@ function renderFinal() {
   add("lacunas", meta.lacunas);
   add("próximos passos", meta.proximos_passos);
   $("#metaGrid").innerHTML = blocos.join("");
+  $("#painelFalha")?.remove();
+  if (s.estado === "falhou_por_provedor") {
+    const p = document.createElement("div");
+    p.id = "painelFalha"; p.className = "aviso-final"; p.setAttribute("role", "alert");
+    p.innerHTML = `<b>Nenhuma IA respondeu.</b> Confira suas chaves e a internet, teste e depois use "retomar". O guia está em docs/COMO-USAR.md.
+      <ul>${(meta.diagnostico || []).slice(-8).map((f) => `<li>${esc(f.provedor)} (${esc(f.modelo)}), ${esc(f.fase)}: <code>${esc(f.motivo)}</code></li>`).join("")}</ul>
+      <button class="btn primario">Testar de verdade</button> <button class="btn">Salvar diagnóstico (.md)</button>`;
+    const [testar, salvar] = p.querySelectorAll("button");
+    testar.onclick = () => { $('[data-view="saude"].nav-item').click(); $("#btnTestarModelos").click(); };
+    salvar.onclick = () => $("#btnBaixar").click();
+    $("#finalCorpo").before(p);
+  }
   const aud = meta.auditoria;
-  if (aud) {
+  if (aud && !meta.fallback) {
     $("#cardAuditoria").hidden = false;
     $("#auditoriaCorpo").innerHTML = `
       <div class="kv"><span class="k">status</span><span class="v ${aud.ok ? "bom" : "ruim"}">${aud.ok ? "aprovado" : "revisado"}</span></div>
@@ -620,11 +652,15 @@ function conectarSSE(desde = 0) {
   es.onmessage = (ev) => {
     let e;
     try { e = JSON.parse(ev.data); } catch { return; }
+    if (e.seq) {
+      if (S.ultimoSeq && e.seq <= S.ultimoSeq) return; // reconexão não repete o que já foi visto
+      S.ultimoSeq = e.seq;
+    }
     tratarEvento(e);
   };
   es.onerror = () => {
     // reconecta uma vez; o navegador já tenta sozinho
-    if (S.det && ["concluida", "falhou", "abortada"].includes(S.det.sessao.estado)) {
+    if (S.det && ["concluida", "falhou", "abortada", "falhou_por_provedor"].includes(S.det.sessao.estado)) {
       es.close();
     }
   };
@@ -727,7 +763,7 @@ function tratarEvento(e) {
       break;
     case "arquivos_salvos":
       logar("arquivos", `${(e.arquivos || []).length} arquivo(s) gravados`, "ok");
-      toast(`Arquivos salvos: <b>${(e.arquivos || []).join(", ")}</b>`);
+      toast(`Arquivos salvos: ${(e.arquivos || []).join(", ")}`);
       marcarAtualizacao();
       break;
     case "juiz_falhou":
